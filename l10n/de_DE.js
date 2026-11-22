@@ -53,6 +53,7 @@ OC.L10N.register(
         "Shared": "Geteilt",
         "Conflicts": "Konflikte",
         "Devices": "Geräte",
+        "Help": "Hilfe",
         "Offline": "Offline",
         "Syncing …": "Abgleich läuft …",
         "Synced {time}": "Abgeglichen {time}",

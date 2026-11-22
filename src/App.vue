@@ -5,9 +5,10 @@
 				<template v-for="group in navGroups" :key="group.name">
 					<NcAppNavigationCaption :name="group.name" />
 					<NcAppNavigationItem v-for="item in group.items"
-						:key="item.to"
+						:key="item.to || item.href"
 						:name="item.name"
-						:to="item.to">
+						:to="item.to"
+						:href="item.href">
 						<template #icon>
 							<NcIconSvgWrapper :path="item.icon" />
 						</template>
@@ -41,7 +42,7 @@
 
 <script setup>
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
-import { t, n } from '@nextcloud/l10n'
+import { t, n, getLanguage } from '@nextcloud/l10n'
 import NcContent from '@nextcloud/vue/components/NcContent'
 import NcAppNavigation from '@nextcloud/vue/components/NcAppNavigation'
 import NcAppNavigationCaption from '@nextcloud/vue/components/NcAppNavigationCaption'
@@ -103,6 +104,8 @@ const navGroups = computed(() => [
 			{ to: '/shared', name: t('phos', 'Shared'), icon: I.iconShared },
 			{ to: '/conflicts', name: t('phos', 'Conflicts'), icon: I.iconConflicts, count: state.conflicts?.length || 0, highlight: true },
 			{ to: '/devices', name: t('phos', 'Devices'), icon: I.iconDevices },
+			// The user guide lives on the project website (German or English pages).
+			{ href: 'https://germanswordmodules.github.io/docs/nextcloud-web.html?lang=' + (getLanguage().startsWith('de') ? 'de' : 'en'), name: t('phos', 'Help'), icon: I.iconHelp },
 		],
 	},
 ])

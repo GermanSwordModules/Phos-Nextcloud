@@ -9,6 +9,7 @@ export {
 	mdiAccountMultipleOutline as iconShared,
 	mdiSourceMerge as iconConflicts,
 	mdiDevices as iconDevices,
+	mdiHelpCircleOutline as iconHelp,
 	mdiSync as iconSync,
 	mdiCloudOffOutline as iconOffline,
 	mdiChevronLeft as iconPrev,
