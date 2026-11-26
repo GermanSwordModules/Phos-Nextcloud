@@ -14,7 +14,7 @@ The web UI reads the synced SWORD modules directly in PHP: Bible with parallel t
 Strong's numbers, footnotes and cross-references, commentaries, dictionaries and books,
 search with a query builder, facts pages, gospel synopsis, word study, reading plan,
 sermons, presentations with presenter view and phone remote, ePub and PDF.]]></description>
-    <version>0.4.4</version>
+    <version>0.9.0</version>
     <licence>agpl</licence>
     <author>Jens</author>
     <namespace>Phos</namespace>

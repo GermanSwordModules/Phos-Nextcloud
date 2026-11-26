@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0
+
+- First release candidate; Phos Desktop, Phos Mobile and Phos Nextcloud share one version number.
+
 ## 0.4.4
 
 - Light/dark/sepia theme, shared with desktop and mobile (`setting:Display.ThemeMode`).
