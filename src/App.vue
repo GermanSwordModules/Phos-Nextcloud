@@ -88,6 +88,7 @@ const navGroups = computed(() => [
 			{ to: '/plan', name: t('phos', 'Reading plan'), icon: I.iconPlan },
 			{ to: '/projects', name: t('phos', 'Projects'), icon: I.iconProjects },
 			{ to: '/sermons', name: t('phos', 'Sermons'), icon: I.iconSermon },
+			{ to: '/planner', name: t('phos', 'Planner'), icon: I.iconToday },
 			{ to: '/ebooks', name: t('phos', 'E-books'), icon: I.iconEbooks },
 		],
 	},

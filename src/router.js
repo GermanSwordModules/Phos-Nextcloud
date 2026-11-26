@@ -13,6 +13,7 @@ const routes = [
 	{ path: '/notes', name: 'notes', component: () => import('./views/BookmarksView.vue'), props: { notesOnly: true } },
 	{ path: '/pads/:label?', name: 'pads', component: () => import('./views/StudyPadsView.vue') },
 	{ path: '/plan/:module?', name: 'plan', component: () => import('./views/PlanView.vue') },
+	{ path: '/planner', name: 'planner', component: () => import('./views/PlannerView.vue') },
 	{ path: '/sermons/:id?', name: 'sermons', component: () => import('./views/SermonsView.vue') },
 	{ path: '/facts/:key?', name: 'facts', component: () => import('./views/FactsView.vue') },
 	{ path: '/synopsis/:id?', name: 'synopsis', component: () => import('./views/SynopsisView.vue') },
