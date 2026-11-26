@@ -53,7 +53,6 @@ OC.L10N.register(
         "Shared": "Geteilt",
         "Conflicts": "Konflikte",
         "Devices": "Geräte",
-        "Help": "Hilfe",
         "Offline": "Offline",
         "Syncing …": "Abgleich läuft …",
         "Synced {time}": "Abgeglichen {time}",
@@ -388,6 +387,15 @@ OC.L10N.register(
         "Strong’s number (e.g. G26, H430)": "Strong-Nummer (z. B. G26, H430)",
         "Bible with Strong’s numbers": "Bibel mit Strong-Nummern",
         "Enter a Strong’s number": "Strong-Nummer eingeben",
-        "Or tap a word in a Bible with Strong’s numbers and choose “Word study”.": "Oder tippe in einer Bibel mit Strong-Nummern auf ein Wort und wähle „Wortstudie“."
+        "Or tap a word in a Bible with Strong’s numbers and choose “Word study”.": "Oder tippe in einer Bibel mit Strong-Nummern auf ein Wort und wähle „Wortstudie“.",
+        "Help": "Hilfe",
+        "+ Project": "+ Projekt",
+        "+ Note in this project": "+ Notiz in diesem Projekt",
+        "Title of the new study project": "Titel des neuen Studienprojekts",
+        "no notes yet": "noch keine Notizen",
+        "_%n note_::_%n notes_": [
+            "%n Notiz",
+            "%n Notizen"
+        ]
     },
 "nplurals=2; plural=(n != 1);");

@@ -265,8 +265,84 @@ export const labels = computed(() => engine.list('label').map(r => ({
 	owner: collectionInfo(r.collection)?.ownerName || null,
 })).sort((a, b) => a.name.localeCompare(b.name, lang)))
 
+/* 0.9: every study project owns a bookmark label named PROJECT_LABEL_PREFIX + title (desktop
+ * unit_project.pas). The prefix stays in the data -- the desktop and the sync rely on it -- and is
+ * never shown: lists draw the project icon, text falls back to a folder glyph. */
+export const PROJECT_LABEL_PREFIX = '⌂ '
+export const PROJECT_LABEL_COLOR = '#8064A2'
+export const isProjectLabel = name => name.startsWith(PROJECT_LABEL_PREFIX)
+export const projectLabelTitle = name => isProjectLabel(name) ? name.slice(PROJECT_LABEL_PREFIX.length) : ''
+
 export function labelDisplay(name) {
+	if (isProjectLabel(name)) {
+		return '🗂 ' + projectLabelTitle(name)
+	}
 	return name.startsWith('_') ? name.slice(1) : name
+}
+
+/** Study projects, synced from the desktop or made here: { uuid, title, category, key, collection }. */
+export const projects = computed(() => engine.list('project').map(r => {
+	const p = r.payload || {}
+	return {
+		uuid: p.uuid || r.key.slice('project:'.length),
+		title: p.title || p.project?.title || '',
+		category: p.category || p.project?.category || '',
+		key: r.key,
+		collection: r.collection,
+	}
+}).filter(p => p.title).sort((a, b) => a.title.localeCompare(b.title, lang)))
+
+/** The project a bookmark belongs to (desktop ProjectOfBookmark): its `project` link, else the
+ * project whose label it carries. null when none this app knows. */
+export function projectOf(bm) {
+	const list = projects.value
+	if (bm.project) {
+		const p = list.find(x => x.uuid === bm.project)
+		if (p) {
+			return p
+		}
+	}
+	for (const name of bm.labelNames || []) {
+		if (isProjectLabel(name)) {
+			const p = list.find(x => x.title === projectLabelTitle(name))
+			if (p) {
+				return p
+			}
+		}
+	}
+	return null
+}
+
+/** A new study project in the desktop's record shape (index row + project.json part), so the
+ * desktop files it like one of its own; plus its label. */
+export function createProject(title, category = '') {
+	const uuid = crypto.randomUUID()
+	const now = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
+	const row = { uuid, title, kind: 'study', status: 'aktiv', created: now, modified: now }
+	if (category) {
+		row.category = category
+	}
+	engine.write('project', 'project:' + uuid, { ...row, project: { ...row, question: '', description: '', labelId: 0 } })
+	ensureProjectLabel(title)
+	return { uuid, title, category }
+}
+
+function ensureProjectLabel(title) {
+	const name = PROJECT_LABEL_PREFIX + title
+	return labels.value.find(l => l.name === name && l.collection === state.personal)
+		|| (createLabel(name, PROJECT_LABEL_COLOR), { name, collection: state.personal })
+}
+
+/** A note of your own inside a project: linked and labelled, as on the desktop and the phone. */
+export function createProjectNote(project) {
+	const label = ensureProjectLabel(project.title)
+	const id = newId()
+	const p = {
+		id, kind: 'entry', bookIdx: 0, chap: 0, vStart: 0, vEnd: 0, labelNames: [label.name],
+		project: project.uuid, sortOrder: 0, created: nowS(), modified: nowS(),
+	}
+	engine.write('bookmark', 'bm:' + id, p, label.collection)
+	return p
 }
 
 export const bookmarks = computed(() => engine.list('bookmark').map(r => ({ ...r.payload, key: r.key, collection: r.collection, pending: !!r.pending })))

@@ -421,6 +421,12 @@ DE = {
     'Bible with Strong’s numbers': 'Bibel mit Strong-Nummern',
     'Enter a Strong’s number': 'Strong-Nummer eingeben',
     'Or tap a word in a Bible with Strong’s numbers and choose “Word study”.': 'Oder tippe in einer Bibel mit Strong-Nummern auf ein Wort und wähle „Wortstudie“.',
+    'Help': 'Hilfe',
+    '+ Project': '+ Projekt',
+    '+ Note in this project': '+ Notiz in diesem Projekt',
+    'Title of the new study project': 'Titel des neuen Studienprojekts',
+    'no notes yet': 'noch keine Notizen',
+    ('%n note', '%n notes'): ['%n Notiz', '%n Notizen'],
 }
 
 

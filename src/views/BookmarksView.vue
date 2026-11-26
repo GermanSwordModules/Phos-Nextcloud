@@ -19,8 +19,42 @@
 				</NcActionButton>
 			</NcActions>
 		</div>
-		<NcEmptyContent v-if="!filtered.length" :name="notesOnly ? t('phos', 'No notes found') : t('phos', 'No bookmarks found')" />
+		<NcEmptyContent v-if="!filtered.length && !groups.length" :name="notesOnly ? t('phos', 'No notes found') : t('phos', 'No bookmarks found')" />
 		<ul class="bms__list">
+			<!-- 0.9: projects first, like folders; their notes stay hidden until opened -->
+			<li v-for="g in groups" :key="'p:' + g.project.uuid" class="bms__project">
+				<ProjectBox :title="g.project.title" :notes="g.notes" :open="openProjects.has(g.project.uuid)" @toggle="toggle(g.project.uuid)" />
+				<ul v-if="openProjects.has(g.project.uuid)" class="bms__list bms__sub">
+					<li v-for="bm in g.notes" :key="bm.key" class="bms__item">
+						<div class="bms__head">
+							<a class="bms__ref" href="#" @click.prevent="open(bm)">{{ refOf(bm) }}</a>
+							<span v-if="bm.module" class="bms__module">{{ bm.module }}</span>
+							<span v-for="name in (bm.labelNames || []).filter(x => !isProjectLabel(x))"
+								:key="name"
+								class="phos-chip"
+								:style="{ '--phos-chip': colorOf(bm, name) }">{{ labelDisplay(name) }}</span>
+							<span class="bms__date">{{ dateOf(bm) }}</span>
+						</div>
+						<blockquote v-if="bm.snippetText" class="bms__snippet">
+							„{{ bm.snippetText }}“
+						</blockquote>
+						<PassageText v-if="withText && bm.bookOsis && bm.kind !== 'entry'"
+							compact
+							:module="bm.module && isBible(bm.module) ? bm.module : defaultBible()"
+							:passage="{ book: bm.bookOsis, c1: bm.chap, v1: bm.vStart, c2: bm.chap, v2: bm.vEnd || bm.vStart }" />
+						<NoteEditor :key="bm.key + (bm.noteMd || '')"
+							:text="bm.noteMd || ''"
+							:has-rich="!!bm.noteHtml"
+							:placeholder="t('phos', 'Add a note …')"
+							@save="text => setNote(bm, text)" />
+					</li>
+					<li class="bms__add">
+						<NcButton type="tertiary" @click="addNote(g.project)">
+							{{ t('phos', '+ Note in this project') }}
+						</NcButton>
+					</li>
+				</ul>
+			</li>
 			<li v-for="bm in shown" :key="bm.key" class="bms__item">
 				<div class="bms__head">
 					<a class="bms__ref" href="#" @click.prevent="open(bm)">{{ refOf(bm) }}</a>
@@ -65,7 +99,8 @@ import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NoteEditor from '../components/NoteEditor.vue'
 import { exportBookmarks, EXPORT_FORMATS } from '../bookmarks/export.js'
 import PassageText from '../components/PassageText.vue'
-import { bookmarks, labels, labelDisplay, setNote, defaultBible, bibles, lang, prefs } from '../services/phos.js'
+import ProjectBox from '../components/ProjectBox.vue'
+import { bookmarks, labels, labelDisplay, setNote, defaultBible, bibles, lang, prefs, projects, projectOf, createProject, createProjectNote, isProjectLabel } from '../services/phos.js'
 import { formatRef, KJV_ORDER, normalize } from '../bible/books.js'
 import { htmlText } from '../search/notes.js'
 
@@ -104,7 +139,8 @@ const filtered = computed(() => {
 	const q = normalize(search.value)
 	const lf = labelFilter.value
 	const list = bookmarks.value.filter(bm => {
-		if (props.notesOnly && !bm.noteMd && !bm.noteHtml) {
+		// an own note of a project counts as a note even before it has text (just created)
+		if (props.notesOnly && !bm.noteMd && !bm.noteHtml && !(bm.kind === 'entry' && bm.project)) {
 			return false
 		}
 		if (lf && !(bm.collection === lf.collection && bm.labelNames?.includes(lf.name))) {
@@ -118,7 +154,44 @@ const filtered = computed(() => {
 		? list.sort((a, b) => (b.modified || 0) - (a.modified || 0))
 		: list.sort((a, b) => pos(a) - pos(b))
 })
-const shown = computed(() => filtered.value.slice(0, limit.value))
+const filtering = computed(() => !!search.value.trim() || !!labelFilter.value)
+/** Projects with their notes (all projects while nothing is filtered, so new ones show). */
+const groups = computed(() => {
+	const by = new Map()
+	for (const bm of filtered.value) {
+		const p = projectOf(bm)
+		if (p) {
+			if (!by.has(p.uuid)) {
+				by.set(p.uuid, [])
+			}
+			by.get(p.uuid).push(bm)
+		}
+	}
+	return projects.value
+		.filter(p => by.has(p.uuid) || !filtering.value)
+		.map(p => ({ project: p, notes: by.get(p.uuid) || [] }))
+})
+const inProject = computed(() => new Set(groups.value.flatMap(g => g.notes.map(b => b.key))))
+const shown = computed(() => filtered.value.filter(bm => !inProject.value.has(bm.key)).slice(0, limit.value))
+const openProjects = ref(new Set())
+function toggle(uuid) {
+	const s = new Set(openProjects.value)
+	s.has(uuid) ? s.delete(uuid) : s.add(uuid)
+	openProjects.value = s
+}
+function newProject() {
+	const title = window.prompt(t('phos', 'Title of the new study project'))
+	if (title && title.trim()) {
+		const p = createProject(title.trim())
+		toggle(p.uuid)
+	}
+}
+function addNote(project) {
+	createProjectNote(project)
+	if (!openProjects.value.has(project.uuid)) {
+		toggle(project.uuid)
+	}
+}
 
 function open(bm) {
 	if (bm.bookOsis) {
@@ -161,6 +234,16 @@ watch(withText, v => prefs.set('listWithText', v))
 
 	&__label {
 		min-width: 200px;
+	}
+
+	&__title {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+	}
+
+	&__sub {
+		margin-inline-start: 22px;
 	}
 
 	&__item {
