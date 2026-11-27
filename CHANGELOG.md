@@ -3,6 +3,11 @@
 ## 0.9.0
 
 - First release candidate; Phos Desktop, Phos Mobile and Phos Nextcloud share one version number.
+- Notes grouped by study project (closed project boxes with count and newest note); new projects
+  and notes inside them from the web, in the desktop's record shape.
+- Planner: dates from your Nextcloud calendars with the desktop's plan (theme, passages, services,
+  songs), editable; passages open in the Bible.
+- Project labels shown with a folder instead of the ⌂ prefix.
 
 ## 0.4.4
 
