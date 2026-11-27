@@ -6,7 +6,7 @@
  */
 import { generateRemoteUrl } from '@nextcloud/router'
 import { getRequestToken } from '@nextcloud/auth'
-import { parseEvents, utcStamp } from './ical.js'
+import { parseEvents, utcStamp, updateEventIcs } from './ical.js'
 
 const D = 'DAV:'
 const CAL = 'urn:ietf:params:xml:ns:caldav'
@@ -67,4 +67,25 @@ export async function upcoming(days = 120) {
 	const cals = await calendars()
 	const all = (await Promise.all(cals.map(c => events(c, from, to).catch(() => [])))).flat()
 	return all.sort((a, b) => a.start.localeCompare(b.start))
+}
+
+/** Changes an event's properties (If-Match: a change made meanwhile elsewhere is not overwritten). */
+export async function updateEvent(href, changes) {
+	const url = abs(href)
+	const headers = { requesttoken: getRequestToken() || '' }
+	const r = await fetch(url, { headers, credentials: 'same-origin' })
+	if (!r.ok) {
+		throw new Error(`GET ${r.status}`)
+	}
+	const etag = r.headers.get('ETag')
+	const body = updateEventIcs(await r.text(), changes)
+	const put = await fetch(url, {
+		method: 'PUT',
+		credentials: 'same-origin',
+		headers: { ...headers, 'Content-Type': 'text/calendar; charset=utf-8', ...(etag ? { 'If-Match': etag } : {}) },
+		body,
+	})
+	if (!put.ok) {
+		throw new Error(put.status === 412 ? 'changed elsewhere in the meantime' : `PUT ${put.status}`)
+	}
 }

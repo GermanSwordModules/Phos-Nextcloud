@@ -24,3 +24,15 @@ test('folding, all-day, recurrence instances', () => {
 	assert.equal(parseEvents(inst, true).length, 1)
 	assert.equal(utcStamp(new Date(Date.UTC(2026, 10, 29, 9, 5, 7))), '20261129T090507Z')
 })
+
+test('editing keeps alarms and the desktop hash', async () => {
+	const { updateEventIcs, phosList } = await import('./ical.js')
+	const ics = 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nSUMMARY:Alt\r\nX-PHOS-THEME:Alt\r\nBEGIN:VALARM\r\nSUMMARY:Alarm\r\nEND:VALARM\r\nX-PHOS-DESCHASH:9\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'
+	const out = updateEventIcs(ics, { SUMMARY: 'Neu', 'X-PHOS-THEME': null, 'X-PHOS-SONGS': phosList(['EG 1', 'EG 13']) })
+	const [e] = parseEvents(out)
+	assert.equal(e.summary, 'Neu')
+	assert.equal(e.theme, '')
+	assert.deepEqual(e.songs, ['EG 1', 'EG 13'])
+	assert.ok(out.includes('SUMMARY:Alarm'))
+	assert.ok(out.includes('X-PHOS-DESCHASH:9'))
+})

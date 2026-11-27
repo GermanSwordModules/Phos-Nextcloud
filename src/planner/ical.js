@@ -115,3 +115,75 @@ export function parseEvents(ics, instances = false) {
 export function utcStamp(d) {
 	return d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
 }
+
+export const icalEscape = s => s.replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\n/g, '\\n')
+
+function fold(line) {
+	if (line.length <= 74) {
+		return line
+	}
+	let out = line.slice(0, 74)
+	for (let i = 74; i < line.length; i += 73) {
+		out += '\r\n ' + line.slice(i, i + 73)
+	}
+	return out
+}
+
+/**
+ * Sets (null: removes) properties of the first master VEVENT, keeping everything else -- other
+ * X-PHOS fields, alarms, attendees. Desktop's DESCRIPTION/X-PHOS-DESCHASH stay, so Phos
+ * Desktop takes the X-PHOS fields as the plan (same rule as Phos Mobile's updateEventIcs).
+ * Values are raw (escape them with icalEscape where needed).
+ */
+export function updateEventIcs(ics, changes) {
+	const want = Object.fromEntries(Object.entries(changes).map(([k, v]) => [k.toUpperCase(), v]))
+	const pending = { ...want }
+	const out = []
+	let inEvent = false
+	let depth = 0
+	let done = false
+	for (const l of unfold(ics)) {
+		const p = parseLine(l)
+		if (!done && p && p.name === 'BEGIN' && /^VEVENT$/i.test(p.value)) {
+			inEvent = true
+			depth = 0
+			out.push(l)
+			continue
+		}
+		if (inEvent && p) {
+			if (p.name === 'BEGIN') {
+				depth++
+			}
+			if (p.name === 'END' && /^VEVENT$/i.test(p.value) && depth === 0) {
+				for (const [k, v] of Object.entries(pending)) {
+					if (v !== null && v !== undefined) {
+						out.push(`${k}:${v}`)
+					}
+				}
+				inEvent = false
+				done = true
+				out.push(l)
+				continue
+			}
+			if (p.name === 'END') {
+				depth--
+				out.push(l)
+				continue
+			}
+			if (depth === 0 && p.name in want) {
+				if (p.name in pending) {
+					const v = pending[p.name]
+					delete pending[p.name]
+					if (v !== null && v !== undefined) {
+						out.push(`${p.name}:${v}`)
+					}
+				}
+				continue
+			}
+		}
+		out.push(l)
+	}
+	return out.map(fold).join('\r\n') + '\r\n'
+}
+
+export const phosList = items => icalEscape(JSON.stringify(items))

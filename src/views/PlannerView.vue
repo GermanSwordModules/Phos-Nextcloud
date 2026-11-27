@@ -13,6 +13,9 @@
 			<h3>{{ day.label }}</h3>
 			<article v-for="e in day.events" :key="e.href + e.start" class="planner__event" :style="{ '--cal': e.color || 'var(--color-primary-element)' }">
 				<header>
+					<NcButton type="tertiary" class="planner__edit" @click="startEdit(e)">
+						{{ t('phos', 'Edit') }}
+					</NcButton>
 					<span class="planner__time">{{ e.start.length > 10 ? e.start.slice(11) : t('phos', 'all day') }}</span>
 					<strong>{{ e.summary || '—' }}</strong>
 					<span class="planner__cal">{{ e.calendar }}</span>
@@ -36,6 +39,22 @@
 				</div>
 			</article>
 		</section>
+		<NcDialog v-if="edit" :name="t('phos', 'Edit')" @closing="edit = null">
+			<div class="planner__form">
+				<NcTextField v-model="edit.summary" :label="t('phos', 'Title')" />
+				<NcTextField v-model="edit.location" :label="t('phos', 'Place')" />
+				<NcTextField v-model="edit.theme" :label="t('phos', 'Theme')" />
+				<NcTextArea v-model="edit.passages" :label="t('phos', 'Passages (one per line)')" />
+				<NcTextField v-for="(r, i) in edit.roles" :key="i" v-model="r.person" :label="r.role" />
+				<NcTextArea v-model="edit.songs" :label="t('phos', 'Songs (one per line)')" />
+				<NcTextArea v-model="edit.notes" :label="t('phos', 'Notes')" />
+			</div>
+			<template #actions>
+				<NcButton type="primary" @click="saveEdit">
+					{{ t('phos', 'Save') }}
+				</NcButton>
+			</template>
+		</NcDialog>
 	</div>
 </template>
 
@@ -46,7 +65,12 @@ import { t } from '@nextcloud/l10n'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
-import { upcoming } from '../planner/dav.js'
+import NcButton from '@nextcloud/vue/components/NcButton'
+import NcDialog from '@nextcloud/vue/components/NcDialog'
+import NcTextField from '@nextcloud/vue/components/NcTextField'
+import NcTextArea from '@nextcloud/vue/components/NcTextArea'
+import { upcoming, updateEvent } from '../planner/dav.js'
+import { icalEscape, phosList } from '../planner/ical.js'
 import { defaultBible, lang } from '../services/phos.js'
 import { parseRef } from '../bible/books.js'
 
@@ -55,7 +79,10 @@ const list = ref([])
 const loading = ref(true)
 const error = ref('')
 
-onMounted(async () => {
+const edit = ref(null)
+
+async function load() {
+	loading.value = true
 	try {
 		list.value = await upcoming(120)
 	} catch (e) {
@@ -63,7 +90,51 @@ onMounted(async () => {
 	} finally {
 		loading.value = false
 	}
-})
+}
+onMounted(load)
+
+/** What a date carries, edited into its X-PHOS fields -- Phos Desktop reads them as the plan. */
+function startEdit(e) {
+	edit.value = {
+		e,
+		summary: e.summary,
+		location: e.location,
+		theme: e.theme,
+		passages: e.passages.join('\n'),
+		songs: e.songs.join('\n'),
+		notes: e.notes,
+		roles: e.roles.map(r => ({ ...r })),
+	}
+}
+
+async function saveEdit() {
+	const x = edit.value
+	const lines = s => s.split('\n').map(l => l.trim()).filter(Boolean)
+	const opt = s => s.trim() ? icalEscape(s.trim()) : null
+	const changes = {
+		SUMMARY: icalEscape(x.summary.trim()),
+		LOCATION: opt(x.location),
+		'X-PHOS-THEME': opt(x.theme),
+		'X-PHOS-PASSAGES': lines(x.passages).length ? phosList(lines(x.passages)) : null,
+		'X-PHOS-SONGS': lines(x.songs).length ? phosList(lines(x.songs)) : null,
+		'X-PHOS-NOTES': opt(x.notes),
+	}
+	if (x.roles.length) {
+		changes['X-PHOS-ROLES'] = phosList(x.roles.map((r, i) => r.person === x.e.roles[i].person ? r : { ...r, email: '', partstat: '' }))
+	}
+	if (!x.e.phos) {
+		changes['X-PHOS-STATUS'] = 'planned'
+	}
+	try {
+		await updateEvent(x.e.href, changes)
+		edit.value = null
+		await load()
+	} catch (err) {
+		error.value = t('phos', 'Could not save: {msg}', { msg: err.message })
+		edit.value = null
+		await load()
+	}
+}
 
 const days = computed(() => {
 	const by = new Map()
@@ -100,6 +171,8 @@ function openPassage(text) {
 	}
 	&__time, &__cal { color: var(--color-text-maxcontrast); font-size: .9em; }
 	&__cal { margin-inline-start: auto; }
+	&__edit { order: 10; }
+	&__form { display: flex; flex-direction: column; gap: 8px; min-width: min(480px, 80vw); }
 	&__theme { font-style: italic; margin-top: 2px; }
 	&__passages { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
 	&__roles { margin: 6px 0 0; padding-inline-start: 18px; list-style: disc; }
