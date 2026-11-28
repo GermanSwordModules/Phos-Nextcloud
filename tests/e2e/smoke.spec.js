@@ -333,7 +333,7 @@ test('projects and exegeses: RTF notes and exegesis text are shown, links betwee
 		notesRtf: String.raw`{\rtf1\ansi Projektnotiz mit \i Kursivem\i0 .\par}`,
 	} })
 	await desktopPush(request, { type: 'pericope', key: 'pericope:' + eid, payload: {
-		uuid: eid, bookStart: 49, chapStart: 2, verseStart: 8, bookEnd: 49, chapEnd: 2, verseEnd: 10, title: 'Aus Gnade',
+		uuid: eid, bookStart: 48, chapStart: 2, verseStart: 8, bookEnd: 48, chapEnd: 2, verseEnd: 10, title: 'Aus Gnade',
 		savedDate: '20-10-26 08:00:00', bibleModule: 'TINYZ', project: pid, docMode: 'internal', docPath: '', commentModules: [], rtf,
 		state: { bibleW: '400' },
 	} })
@@ -562,7 +562,7 @@ test('sharing from the web: a project goes with its exegesis and passage list, a
 	} })
 	await desktopPush(request, { type: 'projectOcc', key: 'projectOcc:' + pid, payload: { data: { hits: ['Eph.2.8'] } } })
 	await desktopPush(request, { type: 'pericope', key: 'pericope:' + eid, payload: {
-		uuid: eid, bookStart: 49, chapStart: 2, verseStart: 8, bookEnd: 49, chapEnd: 2, verseEnd: 9, title: 'Teil-Exegese',
+		uuid: eid, bookStart: 48, chapStart: 2, verseStart: 8, bookEnd: 48, chapEnd: 2, verseEnd: 9, title: 'Teil-Exegese',
 		bibleModule: 'TINYZ', project: pid, docMode: 'internal', rtf: String.raw`{\rtf1 x\par}`, state: {},
 	} })
 	// a deck with one picture in its media folder

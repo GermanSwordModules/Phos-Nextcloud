@@ -405,6 +405,18 @@
     "_%n note_::_%n notes_": [
         "%n Notiz",
         "%n Notizen"
-    ]
+    ],
+    "Desktop analysis": "Desktop-Auswertung",
+    "As of {when} · {device}": "Stand {when} · {device}",
+    "Out of date: the pericopes have changed since.": "Veraltet: die Perikopen haben sich seitdem geändert.",
+    "Word statistics missing (OSHB/SBLG_th are not installed on the desktop).": "Wortstatistik fehlt (am Desktop sind OSHB/SBLG_th nicht installiert).",
+    "Key words (unusually frequent, measured against the whole OT/NT)": "Schlüsselwörter (auffällig gehäuft, gemessen am ganzen AT/NT)",
+    "{here}× here, {total}× in all": "{here}× hier, {total}× gesamt",
+    "Persons": "Personen",
+    "Places": "Orte",
+    "Key words": "Schlüsselwörter",
+    "View syntax ({n} sentences)": "Satzbau ansehen ({n} Sätze)",
+    "Syntax only on the desktop (too large to sync).": "Satzbau nur am Desktop (zu umfangreich für den Abgleich).",
+    "Syntax": "Satzbau"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

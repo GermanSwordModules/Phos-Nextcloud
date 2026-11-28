@@ -110,8 +110,9 @@ export function sermonMinutes(p, wpm = 120) {
 
 // ---------- exegeses (pericope) and projects ----------
 
-/** Desktop book number (1-based, 66-book order) → OSIS id. */
-export const bookOfIndex = i => KJV_ORDER[(i || 1) - 1] || null
+/** Desktop book index (0-based, 66-book order: 0 = Gen, -1 = unset; unit_pericope.pas
+ * BookIdxStart) → OSIS id. */
+export const bookOfIndex = i => (Number.isInteger(i) && i >= 0 ? KJV_ORDER[i] : null) || null
 
 export function pericopeRef(p, lang) {
 	const book = bookOfIndex(p.bookStart)

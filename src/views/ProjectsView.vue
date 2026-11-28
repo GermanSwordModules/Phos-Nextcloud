@@ -70,6 +70,8 @@
 						</li>
 					</ul>
 				</section>
+				<ProjectSnapshotPanel :project="current.id" />
+
 				<section v-if="ownSermons.length || ownDecks.length">
 					<h3>{{ t('phos', 'Sermons and slides') }}</h3>
 					<ul>
@@ -126,6 +128,7 @@ import { lang } from '../services/phos.js'
 import { projects, exegeses, sermons, decks, pericopeRef, fullPayload } from '../services/docs.js'
 import { rtfToHtml } from '../docs/rtf.js'
 import ShareButton from '../components/ShareButton.vue'
+import ProjectSnapshotPanel from '../components/ProjectSnapshotPanel.vue'
 
 const route = useRoute()
 const router = useRouter()
