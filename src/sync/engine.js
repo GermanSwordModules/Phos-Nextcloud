@@ -15,9 +15,10 @@ import { Hlc } from './hlc.js'
 // moduleInventory: what each desktop has installed (shown greyed when not online);
 // syntaxDiagram: read only here too (Phase 3, Scope 3) -- the saved free diagram, rendered
 // read-only via the web/syntax/ bundle; no live Macula-tree query on this host
+// handoff: where each desktop / phone was last ("Unterwegs"), offered under "Continue reading"
 export const SYNC_TYPES = ['bookmark', 'label', 'planProgress', 'setting', 'sermon', 'workspace', 'readingPosition',
 	'pericope', 'project', 'presentation', 'presTheme', 'ebook', 'module', 'presAssets', 'projectOcc', 'moduleInventory',
-	'syntaxDiagram']
+	'syntaxDiagram', 'handoff']
 
 const rk = (collection, type, key) => `${collection}\u0001${type}\u0001${key}`
 

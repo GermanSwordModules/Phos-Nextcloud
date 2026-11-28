@@ -11,7 +11,7 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { t } from '@nextcloud/l10n'
-import { desktopPositions, modules, lang } from '../services/phos.js'
+import { desktopPositions, handoffPositions, modules, lang } from '../services/phos.js'
 import { formatRef } from '../bible/books.js'
 
 /**
@@ -25,14 +25,17 @@ const props = defineProps({
 })
 const router = useRouter()
 
-const items = computed(() => desktopPositions.value.slice(0, props.limit).map(p => {
+// the devices' handoff points first ("Unterwegs"), then the desktop's workspaces
+const items = computed(() => [...handoffPositions.value.slice(0, 2), ...desktopPositions.value].slice(0, props.limit).map(p => {
 	const online = modules.value.some(m => m.name === p.module && !m.locked)
+	const when = p.handoff && p.at ? new Date(p.at).toLocaleString([], { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''
 	return {
 		...p,
-		key: [p.workspace, p.module, p.book, p.chapter, p.verse].join('|'),
+		key: (p.handoff ? 'h|' + p.device + '|' : '') + [p.workspace, p.module, p.book, p.chapter, p.verse].join('|'),
 		online,
-		label: formatRef({ book: p.book, c1: p.chapter, v1: p.verse, c2: p.chapter, v2: 0 }, lang),
-		where: [p.module + (online ? '' : ' ' + t('phos', '(not online)')), p.workspace].filter(Boolean).join(' · '),
+		label: (p.handoff ? '✈ ' : '') + formatRef({ book: p.book, c1: p.chapter, v1: p.verse, c2: p.chapter, v2: 0 }, lang),
+		where: [p.project, p.module && (p.module + (online ? '' : ' ' + t('phos', '(not online)'))), p.workspace,
+			p.handoff ? [p.device, when].filter(Boolean).join(', ') : ''].filter(Boolean).join(' · '),
 	}
 }))
 

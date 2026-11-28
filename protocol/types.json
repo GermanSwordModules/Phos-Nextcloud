@@ -123,6 +123,12 @@
     },
     "moduleKey": {
       "policy": "lww"
+    },
+    "handoff": {
+      "policy": "lww"
+    },
+    "projectInbox": {
+      "policy": "lww"
     }
   }
 }

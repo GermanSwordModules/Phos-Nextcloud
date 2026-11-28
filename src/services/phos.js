@@ -480,6 +480,23 @@ export const desktopPositions = computed(() => {
 	return out.sort((a, b) => b.at - a.at)
 })
 
+/**
+ * "Unterwegs" handoff points: where each desktop / phone was last (one
+ * `handoff:<device>` record per device, osis "Gen.10.5"), newest first.
+ */
+export const handoffPositions = computed(() => engine.list('handoff').map(r => {
+	const p = r.payload || {}
+	const [book, c, v] = String(p.osis || '').split('.')
+	if (!book || !KJV_ORDER.includes(book)) {
+		return null
+	}
+	return {
+		workspace: '', module: p.module || '', kind: 'bible', book,
+		chapter: Math.max(1, parseInt(c, 10) || 1), verse: Math.max(1, parseInt(v, 10) || 1),
+		at: p.at || hlcMs(r.hlc), device: p.deviceName || '', project: p.projectTitle || '', handoff: true,
+	}
+}).filter(Boolean).sort((a, b) => b.at - a.at))
+
 /** The web's own last Bible position (this browser). */
 export function rememberPosition(p) {
 	prefs.set('lastRead', { module: p.module, book: p.book, chapter: p.chapter, verse: p.verse, at: Date.now() })
@@ -491,7 +508,11 @@ export function rememberPosition(p) {
  */
 export function resumePosition() {
 	const own = prefs.get('lastRead', null)
-	const desk = desktopPositions.value.find(p => p.kind === 'bible')
+	let desk = desktopPositions.value.find(p => p.kind === 'bible')
+	const hand = handoffPositions.value[0]
+	if (hand && (!desk || hand.at > desk.at)) {
+		desk = hand
+	}
 	if (desk && (!own || desk.at > own.at)) {
 		return desk
 	}
