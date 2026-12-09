@@ -1,9 +1,11 @@
 <template>
 	<div v-if="popover"
+		ref="el"
 		class="phos-popover phos-text"
 		role="dialog"
-		:style="{ left: popover.x + 'px', top: popover.y + 'px' }"
+		:style="{ left: (popover.x - origin.x) + 'px', top: (popover.y - origin.y) + 'px' }"
 		@mouseenter="$emit('keep')"
+		@mouseleave="$emit('leave')"
 		@click="onClick">
 		<div class="phos-popover__title">
 			{{ title }}
@@ -39,7 +41,8 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
+import { fixedOrigin } from '../services/fixedOrigin.js'
 import { t } from '@nextcloud/l10n'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
@@ -48,7 +51,20 @@ import { iconCopy, iconSearch, iconWordStudy } from '../icons.js'
 import { normStrong } from '../wordstudy/wordstudy.js'
 
 const props = defineProps({ popover: { type: Object, default: null } })
-const emit = defineEmits(['keep', 'ref', 'dict', 'search'])
+
+// x/y are viewport coordinates; correct for the fixed-position origin of where it sits
+const el = ref(null)
+const origin = ref({ x: 0, y: 0 })
+watch(() => props.popover && [props.popover.x, props.popover.y], async v => {
+	if (v) {
+		await nextTick()
+		const o = fixedOrigin(el.value)
+		if (o.x !== origin.value.x || o.y !== origin.value.y) {
+			origin.value = o
+		}
+	}
+})
+const emit = defineEmits(['keep', 'leave', 'ref', 'dict', 'search'])
 const router = useRouter()
 /** The first Strong's number of a word popover's title ("G26 G3588"), else null. */
 const strongOf = title => normStrong(String(title || '').split(/\s+/)[0])

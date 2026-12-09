@@ -3,6 +3,7 @@
  * Books are OSIS ids; KJV_ORDER is the 66-book order whose index desktop
  * bookmarks carry as `bookIdx`.
  */
+import { BOOKNAMES } from './booknames-i18n.js'
 export const KJV_ORDER = [
 	'Gen', 'Exod', 'Lev', 'Num', 'Deut', 'Josh', 'Judg', 'Ruth', '1Sam', '2Sam',
 	'1Kgs', '2Kgs', '1Chr', '2Chr', 'Ezra', 'Neh', 'Esth', 'Job', 'Ps', 'Prov',
@@ -110,8 +111,12 @@ export function normalize(s) {
 }
 
 const LOOKUP = new Map()
-for (const [osis, list] of Object.entries(ALIASES)) {
-	for (const a of [osis, ...list.split('|')]) {
+const ALL = Object.entries(ALIASES).map(([osis, list]) => [osis, list.split('|')])
+for (const names of Object.values(BOOKNAMES)) {
+	ALL.push(...Object.entries(names))
+}
+for (const [osis, list] of ALL) {
+	for (const a of [osis, ...list]) {
 		const n = normalize(a)
 		if (n && !LOOKUP.has(n)) {
 			LOOKUP.set(n, osis)
@@ -131,17 +136,22 @@ export function bookFromToken(token) {
 	return LOOKUP.get(normalize(token)) ?? null
 }
 
-/** Display name: German when the UI is German, else the versification's English name. */
+/** Display name: German, Swedish or Swahili in such a UI, else the versification's English name. */
 export function bookName(osis, lang = 'de', englishName = null) {
 	if (lang.startsWith('de') && ALIASES[osis]) {
 		return ALIASES[osis].split('|')[0]
 	}
+	const own = BOOKNAMES[String(lang).slice(0, 2)]?.[osis]?.[0]
+	if (own) {
+		return own
+	}
 	return englishName || ALIASES[osis]?.split('|').find(a => /^[A-Z1-4][a-z ]/.test(a) && a.length > 3) || osis
 }
 
-/** Every way a book is written (German and English names, abbreviations), for finding citations. */
+/** Every way a book is written (German, English, Swedish, Swahili names, abbreviations), for finding citations. */
 export function bookNames(osis) {
-	return [...new Set([...(ALIASES[osis] || '').split('|').filter(Boolean), osis])]
+	return [...new Set([...(ALIASES[osis] || '').split('|').filter(Boolean),
+		...Object.values(BOOKNAMES).flatMap(n => n[osis] || []), osis])]
 }
 
 /** Books whose alias starts with what was typed (suggestions). */

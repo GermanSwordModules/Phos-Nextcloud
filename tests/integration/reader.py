@@ -92,7 +92,7 @@ check(st == 200 and len(data["books"]) == 66 and data["books"][0]["osis"] == "Ge
 st, data = rv.call("GET", f"{API}/TINYZ/text/Gen/1", alice, pw[alice])
 check(st == 200 and "In the beginning" in data["verses"]["1"] and "The Creation" in data["intro"], f"chapter text ({st})")
 st, data = rv.call("GET", f"{API}/TINYZC/text/John/3", alice, pw[alice])
-check(st == 200 and "so loved the world" in data["verses"]["16"] and data["links"] == {"18": 17}, f"ciphered chapter, linked verse ({st})")
+check(st == 200 and ">loved</w> the <w lemma=\"strong:G2889\">world" in data["verses"]["16"] and data["links"] == {"18": 17}, f"ciphered chapter, linked verse ({st})")
 st, data = rv.call("GET", f"{API}/TINYZ/text/Gen/51", alice, pw[alice])
 check(st == 422, f"no such chapter ({st})")
 st, data = rv.call("GET", f"{API}/TINYLEX_ZLD/entry/{q('G25')}", alice, pw[alice])

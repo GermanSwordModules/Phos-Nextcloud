@@ -45,7 +45,11 @@
 					</div>
 					<h3>{{ entry.name }}</h3>
 					<!-- eslint-disable-next-line vue/no-v-html -- bible/render.js output, escaped -->
-					<div class="phos-text book__text" @click="onClick" v-html="html" />
+					<div class="phos-text book__text"
+						:data-mod="moduleName"
+						:data-entry="entry.name"
+						@click="onClick"
+						v-html="html" />
 					<p v-if="!html && entry.children" class="book__hint">
 						{{ t('phos', 'This section has no text of its own — see its parts in the contents.') }}
 					</p>
@@ -66,30 +70,26 @@
 				</template>
 			</article>
 		</div>
-		<TextPopover :popover="pop.popover.value" @ref="openRef" />
 	</div>
 </template>
 
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useLocation, locationAdapters } from '../services/location.js'
 import { t } from '@nextcloud/l10n'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
-import TextPopover from '../components/TextPopover.vue'
-import { useTextPopover } from '../components/useNotes.js'
 import { modules, getToc, getBookEntry, prefs, defaultBible, pictureUrl, bookPosition, setBookPosition, localOnlyOptions } from '../services/phos.js'
 import { render } from '../bible/render.js'
 import { parseRef } from '../bible/books.js'
 import { iconPrev, iconNext, iconExpand } from '../icons.js'
 
 /** A general book (genbook): its contents as a tree, one entry at a time. */
-const route = useRoute()
-const router = useRouter()
-const pop = useTextPopover()
+// the route standalone, the pane's own place inside a workspace tab (services/location.js)
+const { route, router } = locationAdapters(useLocation())
 
 const books = computed(() => modules.value.filter(m => m.kind === 'genbook' && !m.readingPlan))
 const options = computed(() => books.value.map(m => ({ id: m.name, label: `${m.name} – ${m.description}`, locked: m.locked }))
@@ -162,7 +162,6 @@ watch(moduleName, async name => {
 const entry = ref(null)
 const loading = ref(false)
 const error = ref('')
-const notes = new Map()
 
 const html = computed(() => {
 	if (!entry.value) {
@@ -170,7 +169,6 @@ const html = computed(() => {
 	}
 	const meta = modules.value.find(m => m.name === moduleName.value)
 	const r = render(entry.value.text, { sourceType: meta?.sourceType, picture: pictureUrl(moduleName.value) })
-	r.notes.forEach(n => notes.set(n.id, n))
 	return [...r.headings.map(h => `<div class="phos-heading">${h}</div>`), r.html].join('')
 })
 
@@ -230,12 +228,7 @@ function onClick(e) {
 		openRef(a.dataset.ref)
 		return
 	}
-	const n = e.target.closest('[data-note]')
-	if (n && notes.has(n.dataset.note)) {
-		pop.showNote(n, notes.get(n.dataset.note))
-		return
-	}
-	pop.close()
+	// footnotes, Strong's words: the app-wide popovers (GlobalTextHover)
 }
 </script>
 

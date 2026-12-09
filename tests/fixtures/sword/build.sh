@@ -34,6 +34,19 @@ BlockType=BOOK'
 conf tinysyn zText ztext 'CompressType=ZIP
 BlockType=BOOK'
 sed -i 's/^Versification=KJV$/Versification=Synodal/' mods.d/tinysyn.conf
+# Original-language texts with Strong's + morphology (grammar, interlinear): John 3:16 / Gen 1:1
+for o in grc:grc heb:he; do
+  n=${o%%:*}; l=${o#*:}
+  mkdir -p modules/texts/ztext/tiny$n
+  osis2mod modules/texts/ztext/tiny$n tiny$n.osis.xml -z z >/dev/null
+  conf tiny$n zText ztext 'CompressType=ZIP
+BlockType=BOOK
+GlobalOptionFilter=OSISStrongs
+GlobalOptionFilter=OSISMorph
+Feature=StrongsNumbers'
+  sed -i "s/^Lang=en$/Lang=$l/" mods.d/tiny$n.conf
+done
+echo 'Direction=RtoL' >> mods.d/tinyheb.conf
 for d in rawld:'' rawld4:-4 zld:'-z z'; do
   drv=${d%%:*}; opt=${d#*:}
   mkdir -p modules/lexdicts/$drv/tinylex

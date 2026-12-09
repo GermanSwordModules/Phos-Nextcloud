@@ -51,6 +51,20 @@ Lokal ohne CI: `dev/release.sh` baut das Archiv. Liegt `~/.nextcloud/certificate
 vor, schreibt es zusätzlich `build/phos-<version>.tar.gz.sig`; diese Signatur kann man im App
 Store beim Hochladen von Hand eintragen.
 
+## Datenpakete (Satzanalyse)
+
+Die Macula-Satzbäume (13,5 MB) liegen nicht im App-Archiv. Admins laden sie bei Bedarf herunter
+(`lib/Service/DataPackService.php`, `occ phos:data`). Das Paket entsteht so:
+
+```sh
+python3 -I dev/build-syntax-data.py ../BVC     # build/syntax-data/<Buch>.<Kapitel>.json.gz
+python3 -I dev/build-data-pack.py 1            # build/phos-data-syntax-1.tar, Größe, sha256
+```
+
+Größe und sha256 stehen fest in `DataPackService::PACKS`. Die Datei kommt als Anhang an das
+GitHub-Release `data-syntax-1`; die URL steht ebenfalls dort. Neue Daten bekommen eine neue Nummer
+(`data-syntax-2`), damit bestehende Installationen ihre Prüfsumme behalten.
+
 ## Installation und Update auf einem Server ohne App Store
 
 ```sh

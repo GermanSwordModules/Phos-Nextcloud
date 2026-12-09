@@ -35,10 +35,10 @@
 						:aria-label-combobox="t('phos', 'Contents')"
 						:placeholder="t('phos', 'Contents')"
 						class="ebooks__toc" />
-					<NcButton :aria-label="t('phos', 'Previous page')" @click="rendition?.prev()">
+					<NcButton :aria-label="t('phos', 'Previous chapter')" @click="rendition?.prev()">
 						‹
 					</NcButton>
-					<NcButton :aria-label="t('phos', 'Next page')" @click="rendition?.next()">
+					<NcButton :aria-label="t('phos', 'Next chapter')" @click="rendition?.next()">
 						›
 					</NcButton>
 				</template>
@@ -59,7 +59,7 @@
 
 <script setup>
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch, nextTick } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useLocation, locationAdapters } from '../services/location.js'
 import { t } from '@nextcloud/l10n'
 import axios from '@nextcloud/axios'
 import NcButton from '@nextcloud/vue/components/NcButton'
@@ -73,8 +73,8 @@ import { ebooks, ebookFileUrl, ebookInfo, ebookPosition, setEbookPosition } from
 import ShareButton from '../components/ShareButton.vue'
 
 const iconBack = mdiArrowLeft
-const route = useRoute()
-const router = useRouter()
+// the route standalone, the pane's own place inside a workspace tab (services/location.js)
+const { route, router } = locationAdapters(useLocation())
 
 const infos = reactive({})
 watch(ebooks, list => {
@@ -125,7 +125,11 @@ function close() {
 }
 
 let seq = 0
-watch(book, async b => {
+// what is open: the list is rebuilt on every sync round and every saved reading position
+// (new objects each time), so the viewer only reloads when the book itself is another
+const bookSig = computed(() => book.value ? `${book.value.collection}|${book.value.ref}|${book.value.main}` : '')
+watch(bookSig, async () => {
+	const b = book.value
 	const s = ++seq
 	close()
 	error.value = ''
@@ -143,7 +147,7 @@ watch(book, async b => {
 		}
 		await nextTick()
 		epub = ePub(data)
-		const r = epub.renderTo(viewer.value, { width: '100%', height: '100%', flow: 'paginated', allowScriptedContent: false })
+		const r = epub.renderTo(viewer.value, { width: '100%', height: '100%', flow: 'scrolled-doc', spread: 'none', allowScriptedContent: false })
 		rendition.value = r
 		const nav = await epub.loaded.navigation
 		const flat = []

@@ -1,8 +1,11 @@
 <template>
 	<NcActions force-menu
-		:menu-name="t('phos', 'View')"
-		:default-icon="iconViewOptions"
-		:aria-label="t('phos', 'View options')">
+		:menu-name="compact ? undefined : t('phos', 'View')"
+		:aria-label="t('phos', 'View options')"
+		:title="t('phos', 'View options')">
+		<template #icon>
+			<NcIconSvgWrapper :path="iconViewOptions" />
+		</template>
 		<NcActionButton :close-after-click="true" @click="$emit('print')">
 			<template #icon>
 				<NcIconSvgWrapper :path="iconPrint" />
@@ -24,9 +27,18 @@
 			{{ t('phos', "Strong's numbers") }}
 		</NcActionCheckbox>
 		<NcActionCheckbox :model-value="displayOptions.notes" @update:model-value="v => setDisplayOption('notes', v)">
-			{{ t('phos', 'Footnotes and cross-references') }}
+			{{ t('phos', 'Footnotes') }}
 		</NcActionCheckbox>
-		<NcActionCheckbox v-if="displayOptions.notes"
+		<NcActionCheckbox :model-value="displayOptions.xrefs" @update:model-value="v => setDisplayOption('xrefs', v)">
+			{{ t('phos', 'Cross references') }}
+		</NcActionCheckbox>
+		<NcActionCheckbox :model-value="displayOptions.noteMarkers" @update:model-value="v => setDisplayOption('noteMarkers', v)">
+			{{ t('phos', 'Mark my notes in the text') }}
+		</NcActionCheckbox>
+		<NcActionCheckbox :model-value="displayOptions.projectMarks" @update:model-value="v => setDisplayOption('projectMarks', v)">
+			{{ t('phos', 'Mark the pericopes of study projects') }}
+		</NcActionCheckbox>
+		<NcActionCheckbox v-if="displayOptions.notes || displayOptions.xrefs"
 			:model-value="displayOptions.sideNotes"
 			@update:model-value="v => setDisplayOption('sideNotes', v)">
 			{{ t('phos', 'Footnotes in the margin') }}
@@ -85,7 +97,7 @@ import { iconViewOptions, iconPrint, iconZoomIn, iconZoomOut, iconZoomReset } fr
  * `displayOptions` object in `services/phos.js`, so a new toggle is one
  * checkbox here plus one CSS rule in `BibleView.vue`, not a one-off control.
  */
-defineProps({ versePerLine: { type: Boolean, default: true } })
+defineProps({ versePerLine: { type: Boolean, default: true }, compact: { type: Boolean, default: false } })
 defineEmits(['update:versePerLine', 'print'])
 
 const themeLabel = m => ({

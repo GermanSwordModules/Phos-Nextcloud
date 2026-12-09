@@ -40,6 +40,12 @@ Download `phos-<version>.tar.gz` from the
 server needs neither Node nor Composer. Nextcloud App Store listing is planned, see
 [docs/release.md](docs/release.md).
 
+The sentence analysis data for *Sentence structure* and *Interlinear* (Macula Greek/Hebrew,
+14 MB) is not in the archive. The first time someone opens one of these features, an admin is
+offered to download it to the server; without internet access, upload the file
+`phos-data-syntax-1.tar` there, or run `occ phos:data install --file=phos-data-syntax-1.tar`.
+It is kept in the app data and survives updates.
+
 Then, in Phos desktop: *Einstellungen → Nextcloud* and log in. The first sync shows a preview of
 what would be uploaded and downloaded before anything is written.
 

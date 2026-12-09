@@ -8,6 +8,28 @@
 - Planner: dates from your Nextcloud calendars with the desktop's plan (theme, passages, services,
   songs), editable; passages open in the Bible.
 - Project labels shown with a folder instead of the ⌂ prefix.
+- Reading view as on the desktop: the desktop's workspaces as tabs, each with several windows
+  (Bible with commentary columns, lexicon, book, e-book, map), the library next to them, verse
+  picker with book tiles.
+- Hover over a word, footnote or cross reference everywhere text is shown: lexicon entry and
+  grammar ("Verb, aorist, active, indicative, 3rd person singular").
+- Action bar over marked text in every text view: copy (with reference), search, facts, read
+  aloud, interlinear, sentence structure, word study, bookmark, note, highlight.
+- Display toggles of the desktop in the Bible window (cross references, footnotes, verse per
+  line, chapter number, headings, places, persons, notes in the margin, note and project marks).
+- Sentence structure: Macula tree, clause blocks, Reed-Kellogg and a free diagram that is saved
+  and synced; SVG/PNG export. Glosses from your own Bible via Strong's numbers.
+- Interlinear: original first or translation first, from SBLG_th/OSHB on the server or the
+  Macula data.
+- Places and persons marked in the Bible text, with map and Wikidata links.
+- Word study: forms with their grammar and frequency, counted in the original text.
+- Word study: occurrences per book as a chart over the whole canon (Old/New Testament axis,
+  scale, book and share on hover, click filters the passages).
+- Words with Strong's numbers dotted-underlined as on the desktop; the number shown as <5547>.
+- Hebrew: the big chapter number sits in the right margin (was mid-line behind the text).
+- Swedish and Swahili user interface (also book names and the sentence-structure labels).
+- Data packs on demand: the sentence analysis data (14 MB) is not in the archive; an admin
+  downloads it the first time it is needed (or uploads it, or `occ phos:data install`).
 
 ## 0.4.4
 

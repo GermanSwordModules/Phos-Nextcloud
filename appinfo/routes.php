@@ -61,6 +61,11 @@ return [
 		// Fakten/Facts (Phase 3, Scope 1)
 		['name' => 'facts#topics', 'url' => '/api/v1/facts', 'verb' => 'GET'],
 		['name' => 'facts#build', 'url' => '/api/v1/facts/{key}', 'verb' => 'GET', 'requirements' => ['key' => '.+']],
+		// data packs downloaded on demand (DataPackService): status for all, the rest admin-only
+		['name' => 'data#status', 'url' => '/api/v1/data', 'verb' => 'GET'],
+		['name' => 'data#download', 'url' => '/api/v1/data/{pack}', 'verb' => 'POST'],
+		['name' => 'data#upload', 'url' => '/api/v1/data/{pack}/upload', 'verb' => 'POST'],
+		['name' => 'data#remove', 'url' => '/api/v1/data/{pack}', 'verb' => 'DELETE'],
 		// phone remote for a deck shown in the web (W-6)
 		['name' => 'remote#get', 'url' => '/api/v1/remote', 'verb' => 'GET'],
 		['name' => 'remote#command', 'url' => '/api/v1/remote/cmd', 'verb' => 'POST'],

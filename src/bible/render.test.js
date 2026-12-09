@@ -11,7 +11,7 @@ test('OSIS: headings, notes, words of Jesus, Strong\'s, references', () => {
 		+ '<q who="Jesus" marker="">Ich bin</q> <reference osisRef="John.12.47">Joh 12,47</reference>'
 		+ '<note type="crossReference"><reference osisRef="Ps.33.6">Ps 33,6</reference></note>')
 	assert.deepEqual(r.headings, ['Die Schöpfung'])
-	assert.match(r.html, /^<span class="phos-w" data-lemma="H07225" data-morph="oshm:HR">Im Anfang<\/span> schuf <sup class="phos-note" data-note="n\d+" tabindex="0">a<\/sup>/)
+	assert.match(r.html, /^<span class="phos-w" data-lemma="H07225" data-morph="oshm:HR" data-num="7225">Im Anfang<\/span> schuf <sup class="phos-note" data-note="n\d+" tabindex="0">a<\/sup>/)
 	assert.match(r.html, /<span class="phos-jesus">Ich bin<\/span>/)
 	assert.match(r.html, /<a class="phos-ref" data-ref="John.12.47" href="#">Joh 12,47<\/a>/)
 	assert.equal(r.notes.length, 2)

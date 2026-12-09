@@ -29,7 +29,7 @@ use OCP\Files\NotFoundException;
 class FactsService {
 	private const MAX_REFS = 20;
 	private const PASSAGE_LIMIT = 8;
-	private const MAX_ENTRIES = 8;
+	private const MAX_ENTRIES = 12;
 	private const MAX_CHAPTERS_PER_REF = 3;   // a range spanning more than this is cut off, not fetched whole
 
 	private string $dataDir;
@@ -112,18 +112,31 @@ class FactsService {
 			'sections' => [],
 		];
 		if ($items) {
-			$sec = ['id' => 'passages', 'kind' => 'passages', 'caption' => $this->str($lang, 'key', 'Schlüsselstellen', 'Key passages'),
+			$sec = ['id' => 'passages', 'kind' => 'passages', 'title' => $this->str($lang, 'key', 'Schlüsselstellen', 'Key passages'),
 				'count' => count($items), 'limit' => self::PASSAGE_LIMIT, 'items' => $items];
 			if ($bibleName !== null) {
 				$sec['lede'] = $this->strFmt($lang, 'keyFrom', 'Text aus {0}.', 'Text from {0}.', [$bibleName]);
 			}
 			$payload['sections'][] = $sec;
 		}
+		// the lexicon articles, one group per lexicon, the first open (desktop: AddGrouped 'dicts');
+		// the English key too, so an English lexicon finds "prayer" under a German label
 		$entries = $this->dictionaryEntries($uid, $label);
+		if ($key !== $label && count($entries) < self::MAX_ENTRIES) {
+			$id = fn ($e) => $e['module'] . "\t" . mb_strtoupper($e['key'], 'UTF-8');
+			$seen = array_map($id, $entries);
+			foreach ($this->dictionaryEntries($uid, $key) as $e) {
+				if (!in_array($id($e), $seen, true)) {
+					$entries[] = $e;
+					$seen[] = $id($e);
+				}
+			}
+			$entries = array_slice($entries, 0, self::MAX_ENTRIES);
+		}
 		if ($entries) {
-			$payload['sections'][] = ['id' => 'entries', 'kind' => 'entries',
-				'caption' => $this->str($lang, 'dicts', 'Wörterbücher', 'Dictionaries'),
-				'count' => count($entries), 'items' => $entries];
+			$payload['sections'][] = ['id' => 'dicts', 'kind' => 'grouped',
+				'title' => $this->str($lang, 'dicts', 'Lexika', 'Lexicons'),
+				'count' => count($entries), 'openFirst' => true, 'groups' => self::groupEntries($entries)];
 		}
 		$payload['empty'] = [
 			$this->str($lang, 'summary', 'Zusammenfassung (KI)', 'AI summary'),
@@ -270,6 +283,28 @@ class FactsService {
 			'title' => $key,
 			'snippet' => mb_substr(trim($plain), 0, 400),
 		];
+	}
+
+	/**
+	 * Dictionary hits as the `grouped` section wants them: one group per lexicon, in the order
+	 * the lexicons first appear.
+	 * @param list<array{module:string,moduleLabel:string,key:string,title:string,snippet:string}> $entries
+	 */
+	public static function groupEntries(array $entries): array {
+		$groups = [];
+		foreach ($entries as $e) {
+			$g = $e['module'];
+			if (!isset($groups[$g])) {
+				$groups[$g] = ['label' => $e['moduleLabel'], 'sub' => $e['moduleLabel'] !== $e['module'] ? $e['module'] : '', 'items' => []];
+			}
+			$groups[$g]['items'][] = [
+				'href' => 'phos:entry/' . $e['module'] . '/' . rawurlencode($e['key']),
+				'title' => $e['title'],
+				// facts.js puts a grouped item's snippet in as HTML
+				'snippet' => htmlspecialchars($e['snippet'], ENT_QUOTES),
+			];
+		}
+		return array_values($groups);
 	}
 
 	private function subtitle(string $lang, array $refs): string {

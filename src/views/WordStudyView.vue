@@ -34,18 +34,13 @@
 			<template v-else-if="result">
 				<section>
 					<h3>{{ t('phos', '{n} verses in {bible}', { n: result.total, bible }) }}</h3>
-					<div class="wordstudy__books">
-						<button v-for="b in perBook"
-							:key="b.osis"
-							type="button"
-							class="wordstudy__book"
-							:class="{ 'wordstudy__book--on': bookFilter === b.osis }"
-							:title="bookName(b.osis, lang) + ': ' + b.n"
-							@click="bookFilter = bookFilter === b.osis ? null : b.osis">
-							<span class="wordstudy__bar-fill" :style="{ height: (100 * b.n / maxPerBook) + '%' }" />
-							<span class="wordstudy__book-name">{{ bookName(b.osis, lang) }}</span>
-						</button>
-					</div>
+					<BookBars :counts="result.perBook || {}" :selected="bookFilter" @select="o => bookFilter = o" />
+					<p v-if="bookFilter" class="wordstudy__muted">
+						{{ bookName(bookFilter, lang) }}: {{ result.perBook?.[bookFilter] || 0 }}
+						<NcButton variant="tertiary" size="small" @click="bookFilter = null">
+							{{ t('phos', 'All books') }}
+						</NcButton>
+					</p>
 				</section>
 
 				<section v-if="ring.length">
@@ -65,10 +60,68 @@
 					</p>
 				</section>
 
+				<section class="wordstudy__forms">
+					<h3>
+						{{ t('phos', 'Grammar and forms') }}
+						<small v-if="forms && origModule" class="wordstudy__muted">{{ origModule }}</small>
+					</h3>
+					<NcLoadingIcon v-if="formsLoading" :size="20" />
+					<p v-else-if="!origModule" class="wordstudy__muted">
+						{{ t('phos', 'The forms need an original-language text with grammar on the server (e.g. SBLG_th, OSHB).') }}
+					</p>
+					<template v-else-if="forms && forms.total">
+						<p>
+							<strong v-if="forms.pos">{{ forms.pos }}</strong>
+							{{ t('phos', '{n} occurrences, {f} different forms', { n: forms.total, f: forms.forms.length }) }}
+						</p>
+						<p class="wordstudy__ring">
+							<span v-for="f in forms.features.slice(0, 16)" :key="f.name" class="phos-chip">
+								{{ f.name }} <small>{{ f.count }}</small>
+							</span>
+						</p>
+						<table class="wordstudy__formtable">
+							<thead>
+								<tr>
+									<th>{{ t('phos', 'Form') }}</th>
+									<th>{{ t('phos', 'Grammar') }}</th>
+									<th>{{ t('phos', 'Count') }}</th>
+									<th>{{ t('phos', 'For example') }}</th>
+								</tr>
+							</thead>
+							<tbody>
+								<tr v-for="f in forms.forms.slice(0, formLimit)" :key="f.form + f.morph">
+									<td class="wordstudy__form" :lang="isHebrew(strong) ? 'hbo' : 'grc'">
+										{{ f.form }}
+									</td>
+									<td>{{ f.grammar || f.morph }} <code v-if="f.morph">{{ f.morph }}</code></td>
+									<td>{{ f.count }}</td>
+									<td>
+										<router-link v-for="r in f.refs"
+											:key="r"
+											class="wordstudy__formref"
+											:to="{ name: 'interlinear', params: { book: r.split('.')[0], chapter: r.split('.')[1] }, query: { v: r.split('.')[2] } }">
+											{{ refOf(r) }}
+										</router-link>
+									</td>
+								</tr>
+							</tbody>
+						</table>
+						<NcButton v-if="forms.forms.length > formLimit" variant="tertiary" @click="formLimit += 50">
+							{{ t('phos', 'Show more ({n} left)', { n: forms.forms.length - formLimit }) }}
+						</NcButton>
+						<p v-if="formsCapped" class="wordstudy__muted">
+							{{ t('phos', 'Counted in the first {n} verses.', { n: formsCapped }) }}
+						</p>
+					</template>
+					<p v-else class="wordstudy__muted">
+						{{ t('phos', '{n} does not occur in {module}.', { n: strong, module: origModule }) }}
+					</p>
+				</section>
+
 				<section>
 					<h3>{{ t('phos', 'Passages') }} <small class="wordstudy__muted">{{ shown.length }}</small></h3>
 					<ul class="wordstudy__hits">
-						<li v-for="h in shown.slice(0, limit)" :key="h.id">
+						<li v-for="h in shown.slice(0, limit)" :key="h.id" :data-osis="h.id" :data-mod="bible">
 							<router-link :to="{ name: 'bible', params: { module: bible, book: h.book, chapter: h.chapter }, query: { v: h.verse } }" class="wordstudy__ref">
 								{{ formatRef({ book: h.book, c1: h.chapter, v1: h.verse, c2: h.chapter, v2: h.verse }, lang) }}
 							</router-link>
@@ -95,9 +148,11 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import { render } from '../bible/render.js'
-import { bookName, formatRef, KJV_ORDER } from '../bible/books.js'
+import { bookName, formatRef } from '../bible/books.js'
 import { bibles, modules, defaultBible, lexiconsFor, getEntry, searchModule, setting, lang, prefs } from '../services/phos.js'
 import { normStrong, isHebrew, translationRing, markStrong } from '../wordstudy/wordstudy.js'
+import { wordForms } from '../wordstudy/forms.js'
+import BookBars from '../components/BookBars.vue'
 
 /**
  * The desktop's Wortstudie (unit_wordstudy.pas) as far as the server can carry it: the lexicon
@@ -109,12 +164,18 @@ const router = useRouter()
 const input = ref(route.params.strong || '')
 const strong = computed(() => normStrong(route.params.strong))
 
-const strongBibles = computed(() => bibles.value.filter(b => !b.locked && (b.features || []).includes('StrongsNumbers')))
-const bibleOptions = computed(() => (strongBibles.value.length ? strongBibles.value : bibles.value).map(b => b.name))
+// a translation (the ring shows how it renders the word); Greek/Hebrew texts count the forms below
+const isOriginal = b => /^(grc|he|hbo|arc)$/i.test(b.lang || '')
+const strongBibles = computed(() => bibles.value.filter(b => !b.locked && !isOriginal(b) && (b.features || []).includes('StrongsNumbers')))
+const bibleOptions = computed(() => {
+	const open = bibles.value.filter(b => !b.locked)
+	const first = strongBibles.value
+	return [...first, ...open.filter(b => !first.includes(b) && !isOriginal(b)), ...open.filter(isOriginal)].map(b => b.name)
+})
 function preferredBible() {
-	const want = strong.value && isHebrew(strong.value) ? setting('General.DefaultHebrewBible') : setting('General.DefaultGreekBible')
 	const names = bibleOptions.value
-	return [prefs.get('wordstudyBible', null), want, defaultBible()].find(n => n && names.includes(n)) || names[0] || null
+	const def = defaultBible()
+	return [prefs.get('wordstudyBible', null), strongBibles.value[0]?.name, def].find(n => n && names.includes(n)) || names[0] || null
 }
 const bible = ref(preferredBible())
 watch(bibleOptions, () => { if (!bible.value || !bibleOptions.value.includes(bible.value)) bible.value = preferredBible() })
@@ -183,13 +244,63 @@ watch([strong, bible], ([n, mod]) => {
 	loadHits(n, mod)
 }, { immediate: true })
 
-const perBook = computed(() => {
-	const pb = result.value?.perBook || {}
-	return Object.keys(pb).sort((a, b) => KJV_ORDER.indexOf(a) - KJV_ORDER.indexOf(b)).map(osis => ({ osis, n: pb[osis] }))
-})
-const maxPerBook = computed(() => Math.max(1, ...perBook.value.map(b => b.n)))
 
 const parse = html => new DOMParser().parseFromString(html, 'text/html')
+
+// ---------- grammar and forms: in the original-language text ----------
+
+/** the Greek/Hebrew text the forms are counted in: the desktop's default, else SBLG_th/OSHB, else any */
+const origModule = computed(() => {
+	if (!strong.value) {
+		return null
+	}
+	const heb = isHebrew(strong.value)
+	const isOrig = m => !m.locked && (heb ? /^(he|hbo|arc)$/i.test(m.lang || '') : /^grc$/i.test(m.lang || ''))
+	const cands = bibles.value.filter(isOrig).map(m => m.name)
+	const want = [setting(heb ? 'General.DefaultHebrewBible' : 'General.DefaultGreekBible'), heb ? 'OSHB' : 'SBLG_th']
+	return want.find(n => n && cands.includes(n)) || cands[0] || null
+})
+const forms = ref(null)
+const formsLoading = ref(false)
+const formsCapped = ref(0)
+const formLimit = ref(30)
+const FORM_VERSES = 1000
+async function loadForms(n, mod) {
+	forms.value = null
+	formsCapped.value = 0
+	formLimit.value = 30
+	if (!n || !mod) {
+		return
+	}
+	formsLoading.value = true
+	try {
+		const meta = modules.value.find(m => m.name === mod)
+		const verses = []
+		let total = 0
+		for (let offset = 0; offset < FORM_VERSES; offset += 200) {
+			const r = await searchModule(mod, n, { limit: 200, offset })
+			total = r.total
+			verses.push(...r.hits.map(h => ({ id: `${h.book}.${h.chapter}.${h.verse}`, html: render(h.text, { sourceType: meta?.sourceType }).html })))
+			if (verses.length >= total || !r.hits.length) {
+				break
+			}
+		}
+		if (strong.value !== n) {
+			return
+		}
+		formsCapped.value = total > verses.length ? verses.length : 0
+		forms.value = wordForms(verses, n, parse, /^de/.test(lang))
+	} catch {
+		forms.value = null
+	} finally {
+		formsLoading.value = false
+	}
+}
+watch([strong, origModule], ([n, mod]) => loadForms(n, mod), { immediate: true })
+const refOf = osis => {
+	const [b, c, v] = osis.split('.')
+	return formatRef({ book: b, c1: Number(c), v1: Number(v), c2: Number(c), v2: Number(v) }, lang)
+}
 const ring = computed(() => (strong.value ? translationRing(hits.value, strong.value, parse) : []))
 
 const shown = computed(() => {
@@ -239,52 +350,37 @@ const shown = computed(() => {
 		color: var(--color-text-maxcontrast);
 	}
 
-	&__error {
-		color: var(--color-error);
-	}
+	&__formtable {
+		border-collapse: collapse;
+		margin: 6px 0;
 
-	&__books {
-		display: flex;
-		gap: 3px;
-		align-items: flex-end;
-		height: 140px;
-		overflow-x: auto;
-		padding-bottom: 4px;
-	}
+		th,
+		td {
+			text-align: start;
+			padding: 3px 10px 3px 0;
+			border-bottom: 1px solid var(--color-border);
+			vertical-align: top;
+		}
 
-	&__book {
-		flex: 0 0 26px;
-		height: 100%;
-		display: flex;
-		flex-direction: column;
-		justify-content: flex-end;
-		align-items: center;
-		border: none;
-		background: none;
-		padding: 0;
-		margin: 0;
-		min-height: 0;
-		cursor: pointer;
-
-		&--on .wordstudy__bar-fill {
-			background: var(--color-primary-element);
+		code {
+			font-size: 0.8em;
+			color: var(--color-text-maxcontrast);
 		}
 	}
 
-	&__bar-fill {
-		width: 18px;
-		min-height: 2px;
-		background: var(--color-primary-element-light);
-		border-radius: 3px 3px 0 0;
+	&__form {
+		font-family: 'Gentium Plus', 'SBL BibLit', 'SBL Hebrew', 'Ezra SIL', 'Noto Serif', serif;
+		font-size: 1.15em;
+		white-space: nowrap;
 	}
 
-	&__book-name {
-		font-size: 9px;
-		writing-mode: vertical-rl;
-		transform: rotate(180deg);
-		max-height: 60px;
-		overflow: hidden;
-		color: var(--color-text-maxcontrast);
+	&__formref {
+		margin-inline-end: 8px;
+		white-space: nowrap;
+	}
+
+	&__error {
+		color: var(--color-error);
 	}
 
 	&__ring {

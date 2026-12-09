@@ -11,7 +11,11 @@
 		<p v-if="!options.length" class="comm__empty">
 			{{ t('phos', 'No commentary on the server yet.') }}
 		</p>
-		<div v-for="e in entries" :key="e.module" class="comm__entry">
+		<div v-for="e in entries"
+			:key="e.module"
+			class="comm__entry"
+			:data-mod="e.module"
+			:data-osis="book ? `${book}.${chapter}.${e.verse || verse}` : null">
 			<div class="comm__head">
 				<strong>{{ e.module }}</strong>
 				<span v-if="e.verse" class="comm__ref">{{ e.ref }}</span>

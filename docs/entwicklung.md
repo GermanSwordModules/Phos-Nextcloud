@@ -67,6 +67,7 @@ Was im Web gegenüber dem Desktop noch fehlt: `docs/plan-history.md` §12.
   müssen den Eintrag ansteuern.
 - Übersetzungen: `dev/l10n_de.py` ist die Quelle für `l10n/de*.json/.js`, nie die JSON-Dateien
   von Hand ändern.
+- Schwedisch und Swahili: `dev/l10n_auto.py` (nach `dev/l10n_de.py`) übernimmt Desktop-Übersetzungen und übersetzt den Rest mit Ollama (`PHOS_L10N_MODEL`, Standard gemma3:27b); Ergebnis zum Durchsehen in `dev/l10n/{sv,sw}.json`, Handkorrekturen bleiben erhalten. Buchnamen: `dev/sync-booknames.py`.
 
 ## Server
 

@@ -69,8 +69,8 @@
 						{{ b.label }} <span>{{ b.count }}</span>
 					</button>
 				</div>
-				<ul class="search__hits phos-text" :class="{ 'search__hits--stale': loading }">
-					<li v-for="h in hits" :key="h.key" class="search__hit">
+				<ul class="search__hits phos-text" :class="{ 'search__hits--stale': loading }" :data-mod="moduleName">
+					<li v-for="h in hits" :key="h.key" class="search__hit" :data-osis="h.key">
 						<a href="#" class="search__ref" @click.prevent="openHit(h)">{{ h.label }}</a>
 						<span v-html="h.html" />
 					</li>

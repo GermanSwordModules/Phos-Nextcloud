@@ -28,6 +28,9 @@ sermons, presentations with presenter view and phone remote, ePub and PDF.]]></d
     <background-jobs>
         <job>OCA\Phos\BackgroundJob\TombstoneGc</job>
     </background-jobs>
+    <commands>
+        <command>OCA\Phos\Command\DataPack</command>
+    </commands>
     <navigations>
         <navigation>
             <name>Phos</name>

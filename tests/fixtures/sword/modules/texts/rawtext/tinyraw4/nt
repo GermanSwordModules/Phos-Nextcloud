@@ -1,8 +1,9 @@
 <milestone type="x-importer" subType="x-osis2mod" n="$Rev: 3769 $ (SWORD: 1.9.0)"/>
 <div osisID="John" sID="gen12" type="book"/> 
 <chapter osisID="John.3" sID="gen13"/> 
-<q marker="" who="Jesus">For God so loved the world, that he gave his only begotten Son</q> (größte Liebe).
-For God sent not his Son into the world to condemn the world <reference osisRef="John.12.47">John 12:47</reference>. <chapter eID="gen13" osisID="John.3"/> <div eID="gen12" osisID="John" type="book"/>
-<div osisID="Rev" sID="gen17" type="book"/> 
-<chapter osisID="Rev.22" sID="gen18"/> 
-The grace of our Lord Jesus Christ be with you all. Amen. <chapter eID="gen18" osisID="Rev.22"/> <div eID="gen17" osisID="Rev" type="book"/>
+<q marker="" who="Jesus"><w lemma="strong:G1063">For</w> <w lemma="strong:G2316">God</w> <w lemma="strong:G3779">so</w> <w lemma="strong:G25">loved</w> the <w lemma="strong:G2889">world</w>, that he <w lemma="strong:G1325">gave</w> his <w lemma="strong:G3439">only begotten</w> <w lemma="strong:G5207">Son</w></q> (größte Liebe).
+For God sent not his Son into the world to condemn the world <reference osisRef="John.12.47">John 12:47</reference>.
+And John also was baptizing in Aenon near to Salim, because there was much water there. <chapter eID="gen13" osisID="John.3"/> <div eID="gen12" osisID="John" type="book"/>
+<div osisID="Rev" sID="gen18" type="book"/> 
+<chapter osisID="Rev.22" sID="gen19"/> 
+The grace of our Lord Jesus Christ be with you all. Amen. <chapter eID="gen19" osisID="Rev.22"/> <div eID="gen18" osisID="Rev" type="book"/>

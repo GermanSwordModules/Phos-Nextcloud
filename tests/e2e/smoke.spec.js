@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, request as pwRequest } from '@playwright/test'
 
 const user = () => process.env.PHOS_USER
 const pw = () => process.env.PHOS_PW
@@ -31,7 +31,12 @@ async function desktopPush(request, change) {
 	return d.results[0]
 }
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page, request }) => {
+	// every test starts with no workspace (tabs and their windows would carry over from the last one)
+	const ws = (await api(request, 'GET', '/changes?cursor=0&limit=1000&types=workspace')).changes.filter(r => !r.deleted)
+	for (const r of ws) {
+		await desktopPush(request, { type: 'workspace', key: r.key, op: 'delete', payload: null })
+	}
 	// Nextcloud's first-run wizard opens late and covers the page
 	await page.route(/\/apps\/firstrunwizard\//, r => r.abort())
 	await page.goto('/login')
@@ -133,7 +138,10 @@ test('start page “Bibellesen”: plan, sermons and the Bible next to them', as
 	})
 	await page.goto('/index.php/apps/phos/#/')
 	await expect(page).toHaveURL(/#\/read\/TINYZ\/Gen\/1/)
+	// the Bible-reading panel only comes when asked for
 	const side = page.locator('.reading__side')
+	await expect(side).toBeHidden()
+	await page.getByRole('button', { name: 'Bibellesen: Leseplan, Kommentar, Predigten' }).click()
 	await expect(side.locator('.plan__dayhead h3')).toHaveText(/Tag \d/)
 	await page.getByRole('button', { name: 'Abgleichen' }).click()
 	await expect(side.locator('.sermons')).toContainText('Am Anfang')
@@ -154,20 +162,23 @@ test('start page “Bibellesen”: plan, sermons and the Bible next to them', as
 	const hit = side.locator('.sermons__books .sermons__item')
 	await expect(hit).toContainText('Joh 3,16 – Kapitel 2')
 	await expect(hit).toContainText('Fixture book')
+	// … opens as a window of the tab, next to the Bible
 	await hit.getByRole('link').click()
-	await expect(page).toHaveURL(/#\/book\/TINYBOOK\?e=/)
-	await expect(page.locator('.book__entry h3')).toHaveText('Kapitel 2')
+	await expect(page).toHaveURL(/#\/read\//)
+	await expect(page.locator('.phos-pane .book__entry h3')).toHaveText('Kapitel 2')
+	await expect(page.locator('.phos-pane .bible__text')).toBeVisible()
 })
 
 test('library tree opens a book: contents, next/previous, pictures; a lexicon by lookup', async ({ page }) => {
+	// the library is the reading view's left panel; a click opens the module in the tab
 	await page.goto('/index.php/apps/phos/#/library')
-	const tree = page.locator('.library__tree')
+	const tree = page.locator('.ws__lib .library__tree')
 	await expect(tree).toContainText('Bibel')
 	await expect(tree).not.toContainText('Fixture reading plan')     // plans have their own page
 	await tree.getByRole('button', { name: /Bücher/ }).click()
 	await tree.getByRole('button', { name: /Deutsch/ }).click()
-	await tree.getByRole('link', { name: /Fixture book/ }).click()
-	await expect(page).toHaveURL(/#\/book\/TINYBOOK/)
+	await tree.getByRole('button', { name: /Fixture book/ }).first().click()
+	await expect(page).toHaveURL(/#\/read\//)
 	const entry = page.locator('.book__entry')
 	await expect(entry.locator('h3')).not.toBeEmpty()
 	// it opens where the user is reading (other tests moved that); from the start:
@@ -223,7 +234,7 @@ test('search: Bible on the server, own notes in the browser; a word in “Gehe z
 	await expect(page.locator('.search__hit')).toContainText('so loved the world')
 	await expect(page.locator('.search__count')).toHaveText('1 Vers')
 	await page.locator('.search__hit .search__ref').click()
-	await expect(page).toHaveURL(/#\/bible\/TINYZ\/John\/3\?v=16/)
+	await expect(page).toHaveURL(/#\/read\/TINYZ\/John\/3\?v=16/)
 	await expect(page.locator('[data-v="16"]')).toHaveClass(/bible__row--selected/)
 
 	await page.getByLabel(/Gehe zu/).fill('senfkör*')
@@ -235,7 +246,7 @@ test('search: Bible on the server, own notes in the browser; a word in “Gehe z
 	await expect(hit).toContainText('Notiz')
 	await expect(hit.locator('mark')).toHaveText('Senfkörnlein')
 	await hit.locator('.search__ref').click()
-	await expect(page).toHaveURL(/#\/bible\/.*\/Gen\/1\?v=2/)
+	await expect(page).toHaveURL(/#\/read\/.*\/Gen\/1\?v=2/)
 })
 
 test('query builder: the shared web/querybuilder/ bundle, restricted to what server search can run (Phase 3, Scope 4)', async ({ page }) => {
@@ -268,6 +279,7 @@ test('continue reading: the desktop’s workspace on the start page; book positi
 	await page.goto('/index.php/apps/phos/#/')
 	// the desktop's position is newer than anything read in this browser
 	await expect(page).toHaveURL(/#\/read\/TINYZ\/John\/3\?at=16/)
+	await page.getByRole('button', { name: 'Bibellesen: Leseplan, Kommentar, Predigten' }).click()
 	const cont = page.locator('.continue')
 	await expect(cont).toContainText('Johannes 3,16')
 	await expect(cont).toContainText('TINYZ · Arbeitsbereich 1')
@@ -281,6 +293,8 @@ test('continue reading: the desktop’s workspace on the start page; book positi
 	await entry.getByRole('button', { name: 'Zurück', exact: true }).click()
 	await expect(entry.locator('h3')).toHaveText('Kapitel 1')
 	await expect.poll(async () => (await record(request, 'readingPosition', 'pos:mod:TINYBOOK'))?.payload.entryKey).toBe('/Teil Eins/Kapitel 1')
+	// the desktop closes that workspace again (the later tests read in one window)
+	await desktopPush(request, { type: 'workspace', key: 'ws:7d1c0b6a2f9e4c1d8b3a5e6f7a8b9c0d', op: 'delete', payload: null })
 })
 
 // ---------- W-5 / W-6: documents, presentations, e-books ----------
@@ -421,14 +435,21 @@ test('e-books: list with title from book.conf, ePub reader with contents and sha
 	await expect(grid.locator('.ebooks__card', { hasText: 'Fixture-Buch' })).toContainText('Phos Tests')
 	await expect(grid.locator('.ebooks__card', { hasText: 'Fixture PDF' })).toContainText('PDF')
 
+	let epubLoads = 0
+	page.on('request', r => { if (/Fixture-Buch\/book\.epub/.test(r.url())) { epubLoads++ } })
 	await grid.locator('.ebooks__card', { hasText: 'Fixture-Buch' }).click()
 	const frame = page.frameLocator('.ebooks__viewer iframe')
 	await expect(frame.locator('h1')).toHaveText('Zweites Kapitel')       // where the desktop left off
-	await page.getByRole('button', { name: 'Vorige Seite' }).click()
+	await page.locator('.ebooks__bar').getByRole('button', { name: 'Vorheriges Kapitel' }).click()
 	await expect(frame.locator('h1')).toHaveText('Erstes Kapitel')
 	expect(await page.title()).not.toBe('bad')                            // the book's script did not run
 	await expect.poll(async () => (await record(request, 'readingPosition', 'pos:ebook:Fixture-Buch'))?.payload.entryKey, { timeout: 15000 })
 		.toBe('Text/ch1.xhtml')
+	// a saved position and a sync round leave the open book alone (it used to reload every few seconds)
+	await page.getByRole('button', { name: 'Abgleichen' }).click()
+	await page.waitForTimeout(3000)
+	await expect(frame.locator('h1')).toHaveText('Erstes Kapitel')
+	expect(epubLoads).toBe(1)
 
 	await page.goto('/index.php/apps/phos/#/ebooks/Fixture-PDF')
 	const src = await page.locator('iframe.ebooks__pdf').getAttribute('src')
@@ -638,12 +659,16 @@ test.describe('phone', () => {
 		}
 		await page.goto('/index.php/apps/phos/#/read/TINYZ/Gen/1')
 		await expect(page.locator('.bible__text')).toBeVisible()
+		// library and the Bible-reading panel slide over the text, one at a time
 		await expect(page.locator('.reading__side')).toBeHidden()
-		await page.getByRole('tab', { name: 'Heute und mehr' }).click()
+		await expect(page.locator('.ws__lib')).toBeHidden()
+		await page.getByRole('button', { name: 'Bibellesen: Leseplan, Kommentar, Predigten' }).click()
 		await expect(page.locator('.reading__side')).toBeVisible()
-		await expect(page.locator('.bible__text')).toBeHidden()
+		await page.getByRole('button', { name: 'Bibliothek', exact: true }).click()
+		await expect(page.locator('.ws__lib')).toBeVisible()
+		await expect(page.locator('.reading__side')).toBeHidden()
+		await page.getByRole('button', { name: 'Bibliothek', exact: true }).click()
 		// the chapter navigation fits on one line
-		await page.getByRole('tab', { name: 'Bibel' }).click()
 		const nav = await page.locator('.bible__nav').boundingBox()
 		expect(nav.height).toBeLessThan(60)
 	})
@@ -701,7 +726,8 @@ test('syntax diagram saved on the desktop shows read-only in the sidebar (Phase 
 
 	await marker.click()
 	const sidebar = page.locator('.app-sidebar')
-	await expect(sidebar).toContainText('Satzdiagramm')
+	await expect(sidebar).toContainText('Satzbau')
+	await expect(sidebar).toContainText('Dein gespeichertes Diagramm')
 	const diagramFrame = page.frameLocator('.syn-panel__frame')
 	await expect(diagramFrame.locator('#view svg text').first()).toContainText('For God')
 	await expect(diagramFrame.locator('#tools')).toHaveCount(0)   // read-only: no drawing toolbar
@@ -723,9 +749,9 @@ test('view options: Strong\'s, footnotes, headings, red-letter and chapter numbe
 	await expect(text).toHaveClass(/opts-strongs/)
 	// the number is CSS content (::after), not real text -- check via computed style
 	const shown = await word.evaluate(el => getComputedStyle(el, '::after').content)
-	expect(shown).toContain('H07225')
+	expect(shown).toContain('<7225>')   // the desktop's tag: no G/H, no leading zeros
 
-	await inMenu('menuitemcheckbox', 'Fußnoten und Querverweise').click()
+	await inMenu('menuitemcheckbox', /^Fußnoten$/).click()
 	await expect(text).toHaveClass(/opts-hide-notes/)
 	await expect(text.locator('[data-v="2"] .phos-note').first()).toBeHidden()
 
@@ -752,10 +778,12 @@ test('view options: larger/smaller text persists the zoom level', async ({ page 
 })
 
 test('N-version parallel: three Bibles side by side, all three navigate together', async ({ page }) => {
-	await page.locator('.bible__module--parallel .vs__dropdown-toggle').click()
-	await page.locator('.vs__dropdown-option', { hasText: 'TINYSYN' }).click()
-	await page.locator('.bible__module--parallel .vs__dropdown-toggle').click()
-	await page.locator('.vs__dropdown-option', { hasText: 'TINYRAW' }).first().click()
+	// every column has its own chooser; + adds one (the desktop's windows of one group)
+	await page.locator('.bible__addcol button').click()
+	await page.getByRole('menuitem', { name: /TINYSYN/ }).click()
+	await expect(page.locator('.bible__colhead')).toHaveCount(2)
+	await page.locator('.bible__addcol button').click()
+	await page.getByRole('menuitem', { name: /TINYRAW/ }).first().click()
 	const heads = page.locator('.bible__colhead')
 	await expect(heads).toHaveCount(3)
 	await expect(heads.nth(0)).toContainText('TINYZ')
@@ -773,20 +801,25 @@ test('N-version parallel: three Bibles side by side, all three navigate together
 	await expect(page.locator('[data-v="1"] .bible__cell')).toHaveCount(3)
 })
 
-test('verse picker: book, then chapter, then verse grid jumps there', async ({ page }) => {
-	await page.getByRole('button', { name: 'Zu einem Vers …' }).click()
+test('verse picker: book tiles with pictures, then chapter, then verse jumps there', async ({ page }) => {
+	await page.locator('.bible__refbtn').click()
 	const dialog = page.getByRole('dialog')
-	// opened from Gen 1: it is a shortcut, so it starts at this book's chapters
-	await expect(dialog).toContainText('Zu einem Kapitel von Genesis')
-	await dialog.locator('.versepicker__crumb button').first().click()
-	await expect(dialog).toContainText('Zu einem Buch')
+	// like the desktop it starts with the books: each tile has its picture
+	await expect(dialog).toContainText('Buch wählen')
+	await expect(dialog.locator('.versepicker__book', { hasText: 'Johannes' }).first().locator('img')).toHaveAttribute('src', /books\/John\.png/)
 	await dialog.getByRole('button', { name: 'Johannes', exact: true }).click()
-	await expect(dialog).toContainText('Zu einem Kapitel von Johannes')
 	await dialog.getByRole('button', { name: '3', exact: true }).click()
-	await expect(dialog).toContainText('Zu einem Vers von Johannes 3')
+	await expect(dialog).toContainText('Johannes 3')
+	await expect(dialog.getByRole('button', { name: 'Ganzes Kapitel' })).toBeVisible()
+	await dialog.locator('.versepicker__back').click()
+	await expect(dialog.getByRole('button', { name: '3', exact: true })).toBeVisible()
+	await dialog.getByRole('button', { name: '3', exact: true }).click()
 	await dialog.getByRole('button', { name: '16', exact: true }).click()
+	await expect(dialog).toHaveCount(0)
 	await expect(page.locator('.bible__text [data-v="16"]')).toHaveClass(/bible__row--selected/)
-	await expect(page).toHaveURL(/#\/bible\/TINYZ\/John\/3/)
+	await expect(page).toHaveURL(/#\/read\/TINYZ\/John\/3/)
+	// the picture loads (served from the app's img/)
+	await expect.poll(() => page.locator('.bible__refbtn img').evaluate(i => i.naturalWidth)).toBeGreaterThan(0)
 })
 
 test('history back/forward buttons retrace chapter navigation', async ({ page }) => {
@@ -893,9 +926,344 @@ test('word study: from a tapped word to lexicon, per-book counts, translation ri
 	await page.locator('.phos-popover').getByRole('button', { name: 'Wortstudie' }).click()
 	await expect(page).toHaveURL(/#\/wordstudy\/H7225/)
 	await expect(page.locator('.wordstudy__lex h3')).toHaveText('H7225')
-	await expect(page.locator('.wordstudy__book').first()).toBeVisible()
+	// the chart spans the whole canon (66 books, x axis OT/NT), hover names book and count
+	await expect(page.locator('.bookbars__book')).toHaveCount(66)
+	await page.locator('.bookbars__book').first().hover()
+	await expect(page.locator('.bookbars__tip')).toContainText(/Genesis: \d+/)
+	// Strong's words underlined like the desktop's
+	await page.goBack()
+	expect(await page.locator('.bible__text .phos-w').first().evaluate(el => getComputedStyle(el).textDecorationStyle)).toBe('dotted')
+	await page.goForward()
 	const chip = page.locator('.wordstudy__chip').first()
 	await expect(chip).toContainText(/beginning/i)
 	await expect(page.locator('.wordstudy__hits li').first()).toContainText('Genesis 1,1')
 	await expect(page.locator('.wordstudy__hits .phos-ws-hit').first()).toBeVisible()
+})
+
+// ---------- 2026-12: workspaces as tabs, library panel, popovers, action bar ----------
+
+test('workspace tabs: the desktop\'s workspaces with their windows; changes made here go back', async ({ page, request }) => {
+	const id = 'a1b2c3d4e5f60718293a4b5c6d7e8f90'
+	await desktopPush(request, {
+		type: 'workspace', key: 'ws:' + id,
+		payload: { id, name: 'Vergleich', panels: [
+			{ module: 'TINYZ', kind: 'Bible', width: 0.4, groupId: 1, strongsAsTag: false, bookIndex: 42, chapIndex: 2, verseIndex: 16, display: { strongs: true } },
+			{ module: 'TINYSYN', kind: 'Bible', width: 0.3, groupId: 1, strongsAsTag: false, bookIndex: 42, chapIndex: 2, verseIndex: 16 },
+			{ module: 'TINYLEX_ZLD', kind: 'Dictionary', width: 0.3, groupId: 0, strongsAsTag: false, bookIndex: 0, chapIndex: 0, verseIndex: 1, dictKey: 'G0025' },
+		] },
+	})
+	await page.goto('about:blank')
+	await page.goto('/index.php/apps/phos/#/read')
+	// the newest workspace is the open tab: one window with the group's two columns, one lexicon
+	await expect(page.locator('.ws__tab--active')).toContainText('Vergleich')
+	await expect(page.locator('.phos-pane')).toHaveCount(2)
+	await expect(page).toHaveURL(/#\/read\/TINYZ\/John\/3\?p=TINYSYN&at=16/)
+	await expect(page.locator('.bible__colhead')).toHaveCount(2)
+	await expect(page.locator('.dict__entry h3')).toHaveText('G0025')
+	// another column, from the column head: the panels go back with the group and the place
+	await page.locator('.bible__addcol button').click()
+	await page.getByRole('menuitem', { name: /TINYRAW/ }).first().click()
+	await expect(page.locator('.bible__colhead')).toHaveCount(3)
+	await expect.poll(async () => (await record(request, 'workspace', 'ws:' + id))?.payload.panels.map(p => p.module).join(','), { timeout: 15000 })
+		.toBe('TINYZ,TINYSYN,TINYRAW,TINYLEX_ZLD')
+	const panels = (await record(request, 'workspace', 'ws:' + id)).payload.panels
+	expect(panels[2]).toMatchObject({ kind: 'Bible', groupId: 1, bookIndex: 42, chapIndex: 2, osisBook: 'John' })
+	expect(panels[0].display).toEqual({ strongs: true })   // what a phone added stays
+	expect(panels[3]).toMatchObject({ kind: 'Dictionary', dictKey: 'G0025', groupId: 0 })
+	// a window closed
+	await page.locator('.phos-pane', { has: page.locator('.dict') }).getByRole('button', { name: 'Dieses Fenster schließen' }).click()
+	await expect(page.locator('.phos-pane')).toHaveCount(1)
+	await expect.poll(async () => (await record(request, 'workspace', 'ws:' + id))?.payload.panels.length).toBe(3)
+	// a new tab is a new workspace on all devices; renamed by double-click
+	await page.getByRole('button', { name: 'Neuer Arbeitsbereich' }).click()
+	await expect(page.locator('.ws__tab')).toHaveCount(2)
+	await page.locator('.ws__tab--active').dblclick()
+	await page.locator('.ws__rename').fill('Predigt')
+	await page.locator('.ws__rename').press('Enter')
+	await expect.poll(async () => (await api(request, 'GET', '/changes?cursor=0&limit=1000&types=workspace')).changes
+		.filter(r => !r.deleted).map(r => r.payload.name).sort().join(',')).toBe('Predigt,Vergleich')
+	// switching back keeps the windows
+	await page.locator('.ws__tab', { hasText: 'Vergleich' }).click()
+	await expect(page.locator('.bible__colhead')).toHaveCount(3)
+})
+
+test('library panel: a module into the active tab, as a column, beside it, e-books in the tree', async ({ page }) => {
+	await page.goto('/index.php/apps/phos/#/read/TINYZ/Gen/1')
+	if (!await page.locator('.ws__lib').isVisible()) {
+		await page.getByRole('button', { name: 'Bibliothek', exact: true }).click()
+	}
+	const tree = page.locator('.ws__lib .library__tree')
+	await tree.getByRole('button', { name: /^Bibel/ }).first().click().catch(() => {})
+	if (!await tree.getByText('Englisch').first().isVisible()) {
+		await tree.getByRole('button', { name: /^Bibel/ }).first().click()
+	}
+	await tree.getByRole('button', { name: /Englisch/ }).first().click()
+	const row = tree.locator('.library__modrow', { hasText: 'TINYSYN' }).first()
+	await row.hover()
+	await row.getByRole('button', { name: 'Als Spalte im aktiven Fenster hinzufügen' }).click()
+	await expect(page.locator('.bible__colhead')).toHaveCount(2)
+	await expect(page).toHaveURL(/p=TINYSYN/)
+	// a lexicon beside the Bible window
+	await tree.getByRole('button', { name: /Lexika/ }).click()
+	await tree.getByRole('button', { name: /Englisch/ }).last().click()
+	const lex = tree.locator('.library__modrow', { hasText: 'lexicon zLD' }).first()
+	await lex.hover()
+	await lex.getByRole('button', { name: 'Neben dem aktiven Fenster öffnen' }).click()
+	await expect(page.locator('.phos-pane')).toHaveCount(2)
+	await expect(page.locator('.dict__entry h3')).not.toBeEmpty()
+})
+
+test('popovers on hover: footnote and a Bible link; a click pins them', async ({ page }) => {
+	const text = page.locator('.bible__text')
+	await text.locator('[data-v="2"] .phos-note').first().hover()
+	await expect(page.locator('.phos-popover')).toContainText('Or, upon the face of the deep.')
+	await text.locator('[data-v="1"]').hover()     // away again: it goes
+	await expect(page.locator('.phos-popover')).toHaveCount(0)
+	await text.locator('[data-v="2"] .phos-note').first().click()
+	await text.locator('[data-v="1"]').hover()     // pinned: it stays
+	await expect(page.locator('.phos-popover')).toBeVisible()
+})
+
+test('popovers everywhere, not only in the Bible: a footnote and a Strong’s word in search hits', async ({ page }) => {
+	await page.goto('/index.php/apps/phos/#/search?m=TINYZ&q=deep')
+	const hit = page.locator('.search__hit').filter({ hasText: 'face of the deep' }).first()
+	await hit.locator('.phos-note').first().hover()
+	await expect(page.locator('.phos-popover')).toContainText('Or, upon the face of the deep.')
+	await page.locator('.search__count').hover()     // away again: it goes
+	await expect(page.locator('.phos-popover')).toHaveCount(0)
+	await page.goto('/index.php/apps/phos/#/search?m=TINYZ&q=H430')
+	await page.locator('.search__hit .phos-w[data-lemma]').first().hover()
+	await expect(page.locator('.phos-popover')).toBeVisible()
+	await expect(page.locator('.phos-popover')).toContainText(/H0*\d+/)
+})
+
+test('action bar over marked text: copy, highlight in a label colour', async ({ page, context, request }) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+	await page.goto('/index.php/apps/phos/#/read/TINYZ/Gen/1')
+	await page.locator('.bible__text [data-v="3"] .bible__verse').evaluate(el => {
+		const r = document.createRange()
+		r.selectNodeContents(el.querySelector('span:not(.bible__from)'))
+		getSelection().removeAllRanges()
+		getSelection().addRange(r)
+	})
+	const bar = page.locator('.phos-actbar')
+	await expect(bar).toBeVisible()
+	await bar.getByRole('button', { name: 'Text mit Stellenangabe kopieren' }).click()
+	expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/Let there be light.*\(Genesis 1,3 TINYZ\)/)
+	await page.locator('.bible__text [data-v="3"] .bible__verse').evaluate(el => {
+		const r = document.createRange()
+		r.selectNodeContents(el.querySelector('span:not(.bible__from)'))
+		getSelection().removeAllRanges()
+		getSelection().addRange(r)
+	})
+	await bar.getByRole('button', { name: 'Markieren' }).click()
+	await page.getByRole('menuitem', { name: 'Gebet' }).click()
+	await expect.poll(async () => (await api(request, 'GET', '/changes?cursor=0&limit=1000&types=bookmark')).changes
+		.some(r => !r.deleted && r.payload.bookOsis === 'Gen' && r.payload.chap === 1 && r.payload.vStart === 3 && r.payload.labelNames?.includes('Gebet'))).toBe(true)
+})
+
+test('action bar everywhere: search hits know their verse, lexicon text its entry; bookmark opens the reader', async ({ page, context }) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+	const markIn = async loc => loc.evaluate(el => {
+		const r = document.createRange()
+		r.selectNodeContents(el)
+		getSelection().removeAllRanges()
+		getSelection().addRange(r)
+	})
+	await page.goto('/index.php/apps/phos/#/search?m=TINYZ&q=deep')
+	const hit = page.locator('.search__hit').filter({ hasText: 'face of the deep' }).first()
+	await markIn(hit.locator('span').last())
+	const bar = page.locator('.phos-actbar')
+	await expect(bar).toBeVisible()
+	await expect(bar.getByRole('button', { name: 'Vorlesen' })).toBeVisible()
+	await expect(bar.locator('img[src*="actionbar/copytext.png"]')).toHaveCount(1)
+	await bar.getByRole('button', { name: 'Stellenangabe kopieren', exact: true }).click()
+	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Genesis 1,2')
+	await expect(bar).toHaveCount(0)
+
+	await markIn(hit.locator('span').last())
+	await bar.getByRole('button', { name: 'Lesezeichen mit Label' }).click()
+	await expect(page).toHaveURL(/#\/read\/TINYZ\/Gen\/1\?v=2/)
+	await expect(page.locator('.bible__row--selected[data-v="2"]')).toBeVisible()
+
+	await page.goto('/index.php/apps/phos/#/dict/TINYLEX_ZLD/G0025')
+	await expect(page.locator('.dict__entry h3')).toHaveText('G0025')
+	await markIn(page.locator('.dict__text'))
+	await expect(bar).toBeVisible()
+	await expect(bar.getByRole('button', { name: 'Lesezeichen mit Label' })).toHaveCount(0)
+	await bar.getByRole('button', { name: 'Text mit Stellenangabe kopieren' }).click()
+	expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\(G0025 TINYLEX_ZLD\)$/)
+})
+
+test('grammar of a word in its popover: Greek (Robinson) and Hebrew (OSHB, compound)', async ({ page }) => {
+	await page.goto('/index.php/apps/phos/#/read/TINYGRC/John/3')
+	await page.locator('.bible__text .phos-w', { hasText: 'ἠγάπησεν' }).hover()
+	const pop = page.locator('.phos-popover')
+	await expect(pop.locator('.phos-morph')).toContainText('Grammatik')
+	await expect(pop.locator('.phos-morph')).toContainText('Verb, Aorist, Aktiv, Indikativ, 3. Person Singular')
+	await expect(pop.locator('.phos-morph code')).toHaveText('V-AAI-3S')
+	await page.goto('/index.php/apps/phos/#/read/TINYHEB/Gen/1')
+	await page.locator('.bible__text .phos-w', { hasText: 'הַשָּׁמַיִם' }).hover()
+	await expect(pop.locator('.phos-morph')).toContainText(/\+ Substantiv/)
+})
+
+test('display toggle row like the desktop: footnotes, verse per line, note marks', async ({ page }) => {
+	await page.goto('/index.php/apps/phos/#/read/TINYZ/Gen/1')
+	const text = page.locator('.bible__text')
+	const row = page.getByRole('toolbar', { name: 'Anzeige' })
+	await expect(text.locator('[data-v="2"] .phos-note')).toBeVisible()
+	await row.getByRole('button', { name: 'Fußnoten ein-/ausblenden' }).click()
+	await expect(text.locator('[data-v="2"] .phos-note')).toBeHidden()
+	await expect(row.getByRole('button', { name: 'Fußnoten ein-/ausblenden' })).toHaveAttribute('aria-pressed', 'false')
+	await row.getByRole('button', { name: 'Fußnoten ein-/ausblenden' }).click()
+	await expect(text.locator('[data-v="2"] .phos-note')).toBeVisible()
+
+	await row.getByRole('button', { name: /Jeder Vers in eigener Zeile/ }).click()
+	await expect(text).toHaveClass(/bible__text--flow/)
+	await row.getByRole('button', { name: /Jeder Vers in eigener Zeile/ }).click()
+	await expect(text).not.toHaveClass(/bible__text--flow/)
+
+	await expect(text.locator('.bible__notemark')).not.toHaveCount(0)
+	await row.getByRole('button', { name: 'Eigene Notizen im Text markieren' }).click()
+	await expect(text.locator('.bible__notemark')).toHaveCount(0)
+})
+
+test('sentence structure from the Macula data: tree with glosses of my Bible, free diagram saved as a record', async ({ page, request }) => {
+	await page.goto('/index.php/apps/phos/#/syntax/John.3.16')
+	const frame = page.frameLocator('iframe.syn-panel__frame')
+	await expect(frame.locator('#view')).toContainText('ἠγάπησεν')
+	await expect(frame.locator('#view')).toContainText('loved')            // TINYZ's word for G25
+	await expect(frame.locator('#head')).toContainText('TINYZ')
+	await page.getByRole('button', { name: 'Reed-Kellogg' }).click()
+	await expect(frame.locator('#view svg').first()).toBeVisible()
+	await page.getByRole('button', { name: 'Frei' }).click()
+	await frame.locator('#chips > *', { hasText: 'θεὸς' }).first().click()
+	await frame.getByRole('button', { name: 'Speichern' }).click()
+	await expect(page.getByRole('status')).toContainText('Diagramm gespeichert')
+	await expect.poll(async () => (await api(request, 'GET', '/changes?cursor=0&limit=1000&types=syntaxDiagram')).changes
+		.some(r => !r.deleted && r.key === 'syntaxDiagram:John.3.16')).toBe(true)
+	await page.getByRole('button', { name: 'Nächster Vers' }).click()
+	await expect(page).toHaveURL(/#\/syntax\/John\.3\.17/)
+	// Hebrew, right to left
+	await page.goto('/index.php/apps/phos/#/syntax/Gen.1.1')
+	await expect(frame.locator('#view')).toContainText('אֱלֹהִ֑ים')
+})
+
+/** OCS call as the server admin (data packs are admin business), in its own context: Nextcloud's
+ * session cookie would otherwise make the test user's later calls admin calls too */
+async function adminApi(request, method, path, opts = {}) {
+	const ctx = await pwRequest.newContext({ baseURL: test.info().project.use.baseURL })
+	const r = await ctx.fetch(`/ocs/v2.php/apps/phos/api/v1${path}`, {
+		method,
+		headers: {
+			'OCS-APIRequest': 'true', Accept: 'application/json',
+			Authorization: 'Basic ' + Buffer.from(`${process.env.PHOS_ADMIN || 'admin'}:${process.env.PHOS_ADMIN_PW || 'phos-dev-pw'}`).toString('base64'),
+		},
+		...opts,
+	})
+	expect(r.ok(), `${method} ${path}`).toBeTruthy()
+	const data = (await r.json()).ocs.data
+	await ctx.dispose()
+	return data
+}
+
+test('data pack on demand: without the Macula data a user is told to ask the admin; once uploaded the tree is there', async ({ page, request }) => {
+	const fs = await import('node:fs')
+	const file = new URL('../../build/phos-data-syntax-1.tar', import.meta.url)
+	test.skip(!fs.existsSync(file), 'build/phos-data-syntax-1.tar missing (dev/build-data-pack.py)')
+	await adminApi(request, 'DELETE', '/data/syntax')
+	try {
+		expect((await api(request, 'GET', '/data')).canManage).toBe(false)
+		await page.goto('/index.php/apps/phos/#/syntax/John.3.17')   // (3:16 has a saved diagram of an earlier test)
+		await expect(page.locator('[data-datapack-prompt]')).toContainText('Bitte die Administration')
+		await expect(page.locator('iframe.syn-panel__frame')).toHaveCount(0)
+		await page.goto('/index.php/apps/phos/#/interlinear/Gen/1')
+		await page.locator('.interlinear__select').first().locator('.vs__dropdown-toggle').click()
+		await page.locator('.vs__dropdown-option', { hasText: 'Macula' }).click()
+		await expect(page.locator('[data-datapack-prompt]')).toBeVisible()
+	} finally {
+		const r = await adminApi(request, 'POST', '/data/syntax/upload', {
+			multipart: { file: { name: 'phos-data-syntax-1.tar', mimeType: 'application/x-tar', buffer: fs.readFileSync(file) } },
+		})
+		expect(r.state).toBe('installed')
+	}
+	await page.goto('/index.php/apps/phos/#/syntax/John.3.17')
+	await page.reload()
+	await expect(page.frameLocator('iframe.syn-panel__frame').locator('#view')).toContainText('ἀπέστειλεν')
+})
+
+test('interlinear: original-led and translation-led over Strong\'s numbers, Macula as source, from the action bar', async ({ page }) => {
+	await page.goto('/index.php/apps/phos/#/read/TINYZ/John/3')
+	await expect(page.locator('.bible__text [data-v="16"]')).toContainText('loved')
+	await page.locator('.bible__text [data-v="16"] .bible__verse').evaluate(el => {
+		const r = document.createRange()
+		r.selectNodeContents(el.querySelector('span:not(.bible__from)'))
+		getSelection().removeAllRanges()
+		getSelection().addRange(r)
+	})
+	await page.locator('.phos-actbar').getByRole('button', { name: 'Diesen Vers interlinear anzeigen' }).click()
+	await expect(page).toHaveURL(/#\/interlinear\/John\/3\?v=16/)
+	const col = page.locator('.interlinear__col').filter({ has: page.locator('.interlinear__top', { hasText: 'ἠγάπησεν' }) })
+	await expect(col.locator('.interlinear__gloss')).toHaveText('loved')
+	await expect(col.locator('.interlinear__strong')).toHaveText('G25')
+	await expect(col.locator('.interlinear__morph')).toHaveText('V-AAI-3S')
+	await col.locator('.interlinear__top').hover()
+	await expect(page.locator('.phos-popover .phos-morph')).toContainText('Aorist')
+
+	await page.getByRole('radio', { name: 'Übersetzung zuerst' }).click()
+	const loved = page.locator('.interlinear__col').filter({ has: page.locator('.interlinear__top', { hasText: /^loved$/ }) })
+	await expect(loved.locator('.interlinear__gloss')).toHaveText('ἠγάπησεν')
+
+	await page.getByRole('radio', { name: 'Grundtext zuerst' }).click()
+	await page.locator('.interlinear__select').first().locator('.vs__dropdown-toggle').click()
+	await page.locator('.vs__dropdown-option', { hasText: 'Macula Griechisch' }).click()
+	await expect(page.locator('.interlinear__top', { hasText: 'κόσμον' })).toBeVisible()
+	await expect(page.locator('.interlinear__col').filter({ has: page.locator('.interlinear__top', { hasText: 'ἠγάπησεν' }) }).locator('.interlinear__gloss')).toHaveText('loved')
+})
+
+test('places and persons marked in the text (toggle row ⊕ ●), with their popover', async ({ page }) => {
+	await page.goto('/index.php/apps/phos/#/read/TINYZ/John/3')
+	const verse = page.locator('.bible__text [data-v="23"]')
+	await expect(verse).toContainText('Aenon')
+	await expect(verse.locator('.phos-mark')).toHaveCount(0)
+	const row = page.getByRole('toolbar', { name: 'Anzeige' })
+	await row.getByRole('button', { name: 'Ortsmarkierungen im Text anzeigen' }).click()
+	await expect(verse.locator('.phos-mark--geo', { hasText: 'Aenon' })).toBeVisible()
+	await expect(verse.locator('.phos-mark--geo', { hasText: 'Salim' })).toBeVisible()
+	await verse.locator('.phos-mark--geo', { hasText: 'Aenon' }).hover()
+	await expect(page.locator('.phos-popover')).toContainText('openbible.info')
+	await row.getByRole('button', { name: 'Personenmarkierungen im Text anzeigen' }).click()
+	await expect(verse.locator('.phos-mark--person', { hasText: 'John' })).toBeVisible()
+	await verse.locator('.phos-mark--person', { hasText: 'John' }).hover()
+	await expect(page.locator('.phos-popover')).toContainText('BibleData')
+})
+
+test('word study: grammar and forms counted in the Greek text', async ({ page }) => {
+	await page.goto('/index.php/apps/phos/#/wordstudy/G25')
+	const sec = page.locator('.wordstudy__forms')
+	await expect(sec).toContainText('Grammatik und Formen')
+	await expect(sec).toContainText('TINYGRC')
+	const row = sec.locator('tbody tr').first()
+	await expect(row).toContainText('ἠγάπησεν')
+	await expect(row).toContainText('Verb, Aorist, Aktiv, Indikativ, 3. Person Singular')
+	await row.getByRole('link', { name: /Johannes 3,16/ }).click()
+	await expect(page).toHaveURL(/#\/interlinear\/John\/3\?v=16/)
+})
+
+test('big chapter number: in the right margin for Hebrew (right to left), left otherwise', async ({ page }) => {
+	await page.locator('.bible__viewopts button').first().click()
+	await page.getByRole('menu').getByRole('menuitemcheckbox', { name: 'Kapitelnummer am Rand' }).click()
+	await page.keyboard.press('Escape')
+	const before = () => page.locator('.bible__row--first').first().evaluate(el => {
+		const b = getComputedStyle(el, '::before')
+		return { content: b.content, left: b.left, right: b.right }
+	})
+	await expect.poll(async () => (await before()).left).toBe('-46px')
+	await page.goto('/index.php/apps/phos/#/read/TINYHEB/Gen/1')
+	await expect(page.locator('.bible__text[dir=rtl] .bible__row--first')).toBeVisible()
+	expect(await before()).toMatchObject({ content: '"1"', right: '-46px' })
+	// flowing text: the same, though the row is an inline box over several lines
+	await page.locator('.bible__toggles button', { hasText: '¶' }).click()
+	await expect(page.locator('.bible__text--flow')).toBeVisible()
+	expect((await before()).right).toBe('-46px')
 })

@@ -41,11 +41,16 @@ export const prefs = {
  */
 export const displayOptions = reactive({
 	strongs: false,      // show the Strong's number after a tagged word (desktop: "Strong's Numbers", also off by default)
-	notes: true,         // show footnote/cross-reference markers (desktop: dtFnCol/dtXrefCol, simple mode)
+	notes: true,         // show footnote markers (desktop: dtFnCol)
+	xrefs: true,         // show cross-reference markers (desktop: dtXrefCol)
 	headings: true,      // show the module's own section headings (desktop: dtNativeHeadings)
 	redLetter: true,     // color words of Jesus -- a web-only extra, desktop has no such feature
 	chapterNum: false,   // big chapter number in the margin at the chapter's first verse (desktop: dtChapNum)
 	sideNotes: false,    // footnotes/xrefs as right-margin notes instead of inline markers (desktop: dtSideNotes)
+	noteMarkers: true,   // ✎ after verses with a note of mine (desktop: dtNoteMarkers)
+	projectMarks: true,  // ▣ study-project pericopes (desktop: dtProjectMarks)
+	geoMarkers: false,   // places marked in the text (desktop: dtGeoMarkers)
+	personMarkers: false, // persons marked in the text (desktop: dtPersonMarkers)
 	...prefs.get('displayOptions', {}),
 })
 

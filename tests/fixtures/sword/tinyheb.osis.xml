@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<osis xmlns="http://www.bibletechnologies.net/2003/OSIS/namespace">
+<osisText osisIDWork="TinyHeb" osisRefWork="Bible" xml:lang="he">
+<header><work osisWork="TinyHeb"><title>Tiny Hebrew OT (OSHB excerpt, CC BY 4.0)</title><refSystem>Bible.KJV</refSystem></work></header>
+<div type="book" osisID="Gen">
+<chapter osisID="Gen.1">
+<verse osisID="Gen.1.1"><w lemma="strong:H07225" morph="oshm:HR/Ncfsa">בְּרֵאשִׁית</w> <w lemma="strong:H01254" morph="oshm:HVqp3ms">בָּרָא</w> <w lemma="strong:H0430" morph="oshm:HNcmpa">אֱלֹהִים</w> <w lemma="strong:H0853" morph="oshm:HTo">אֵת</w> <w lemma="strong:H08064" morph="oshm:HTd/Ncmpa">הַשָּׁמַיִם</w> <w lemma="strong:H0853" morph="oshm:HC/To">וְאֵת</w> <w lemma="strong:H0776" morph="oshm:HTd/Ncbsa">הָאָֽרֶץ</w>׃</verse>
+</chapter>
+</div>
+</osisText>
+</osis>

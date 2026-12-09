@@ -36,11 +36,15 @@
 				</template>
 			</NcEmptyContent>
 			<router-view v-else />
+			<GlobalTextHover v-if="state.ready" />
+			<GlobalSelectionBar v-if="state.ready" />
 		</NcAppContent>
 	</NcContent>
 </template>
 
 <script setup>
+import GlobalTextHover from './components/GlobalTextHover.vue'
+import GlobalSelectionBar from './components/GlobalSelectionBar.vue'
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { t, n, getLanguage } from '@nextcloud/l10n'
 import NcContent from '@nextcloud/vue/components/NcContent'
@@ -71,12 +75,12 @@ const navGroups = computed(() => [
 		name: t('phos', 'Bible & study'),
 		items: [
 			{ to: '/read', name: t('phos', 'Bible reading'), icon: I.iconReading },
-			{ to: '/library', name: t('phos', 'Library'), icon: I.iconLibrary },
-			{ to: '/bible', name: t('phos', 'Bible'), icon: I.iconBible },
 			{ to: '/search', name: t('phos', 'Search'), icon: I.iconSearch },
 			{ to: '/facts', name: t('phos', 'Facts'), icon: I.iconFacts },
 			{ to: '/synopsis', name: t('phos', 'Gospel synopsis'), icon: I.iconSynopsis },
 			{ to: '/wordstudy', name: t('phos', 'Word study'), icon: I.iconWordStudy },
+			{ to: '/interlinear', name: t('phos', 'Interlinear'), icon: I.iconInterlinear },
+			{ to: '/syntax', name: t('phos', 'Sentence structure'), icon: I.iconSyntax },
 		],
 	},
 	{
@@ -89,7 +93,6 @@ const navGroups = computed(() => [
 			{ to: '/projects', name: t('phos', 'Projects'), icon: I.iconProjects },
 			{ to: '/sermons', name: t('phos', 'Sermons'), icon: I.iconSermon },
 			{ to: '/planner', name: t('phos', 'Planner'), icon: I.iconToday },
-			{ to: '/ebooks', name: t('phos', 'E-books'), icon: I.iconEbooks },
 		],
 	},
 	{

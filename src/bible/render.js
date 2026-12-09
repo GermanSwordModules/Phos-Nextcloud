@@ -26,6 +26,19 @@ function prepare(markup) {
 let noteSeq = 0
 
 /**
+ * Every footnote/cross reference rendered so far, by its marker's data-note id (ids are
+ * unique for the page's life), so a popover anywhere can find a note's text without the
+ * view that rendered it keeping a list. The oldest go once there are many.
+ */
+export const noteStore = new Map()
+function keepNote(note) {
+	noteStore.set(note.id, note)
+	if (noteStore.size > 5000) {
+		noteStore.delete(noteStore.keys().next().value)
+	}
+}
+
+/**
  * `picture(src)` turns a picture's src as the module writes it into a URL to
  * show, or null; without it pictures are left out.
  */
@@ -88,7 +101,9 @@ export function render(markup, { sourceType = 'OSIS', noteLabels = 'abcdefghijkl
 			}
 			const cross = type === 'crossReference'
 			const label = attr(n, 'n') || (cross ? '†' : noteLabels[fnCount++ % noteLabels.length])
-			out.notes.push({ id, label, type: cross ? 'xref' : 'note', html })
+			const note = { id, label, type: cross ? 'xref' : 'note', html }
+			out.notes.push(note)
+			keepNote(note)
 			return `<sup class="phos-note${cross ? ' phos-note--xref' : ''}" data-note="${id}" tabindex="0">${esc(label)}</sup>`
 		}
 		case 'q':
@@ -101,7 +116,9 @@ export function render(markup, { sourceType = 'OSIS', noteLabels = 'abcdefghijkl
 			if (!lemma && !morph) {
 				return kids()
 			}
-			return `<span class="phos-w" data-lemma="${esc(lemma)}" data-morph="${esc(morph)}">${kids()}</span>`
+			// data-num: the numbers as the desktop's tag shows them (<5547>, no G/H)
+			const num = lemma.split(' ').filter(Boolean).map(l => l.replace(/^[GH](?=\d)/i, '').replace(/^0+(?=\d)/, '')).join(' ')
+			return `<span class="phos-w" data-lemma="${esc(lemma)}" data-morph="${esc(morph)}"${num ? ` data-num="${esc(num)}"` : ''}>${kids()}</span>`
 		}
 		case 'reference':
 		case 'ref': {

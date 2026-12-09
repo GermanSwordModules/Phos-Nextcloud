@@ -30,6 +30,7 @@
 			<iframe v-show="!loading && !error"
 				ref="frame"
 				class="facts__frame"
+				:style="{ height: frameH + 'px' }"
 				:src="frameUrl"
 				:title="t('phos', 'Facts')"
 				@load="onFrameLoad" />
@@ -38,7 +39,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { t } from '@nextcloud/l10n'
 import { generateUrl } from '@nextcloud/router'
@@ -49,7 +50,7 @@ import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import { showInfo } from '@nextcloud/dialogs'
 import { http } from '../services/api.js'
-import { bibles, defaultBible, lang } from '../services/phos.js'
+import { bibles, defaultBible, lang, readerTheme } from '../services/phos.js'
 import { parseRef, formatRef } from '../bible/books.js'
 import { render as renderMarkup } from '../bible/render.js'
 
@@ -132,10 +133,36 @@ async function load() {
 watch(() => [route.params.key, bibleModule.value], load, { immediate: true })
 
 function renderNow() {
-	frame.value?.contentWindow?.PhosFacts?.render(payload)
+	frame.value?.contentWindow?.PhosFacts?.render({ ...payload, theme: pageTheme() })
 }
 
+/** the app's colours for the page: Phos's own theme, else light/dark from Nextcloud's background */
+function pageTheme() {
+	const own = readerTheme()
+	if (own) {
+		return own
+	}
+	const bg = getComputedStyle(frame.value || document.body).getPropertyValue('--color-main-background').trim()
+	const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(bg)
+	const lum = m ? (0.299 * parseInt(m[1], 16) + 0.587 * parseInt(m[2], 16) + 0.114 * parseInt(m[3], 16)) : 255
+	return lum < 128 ? 'dark' : 'light'
+}
+
+// the page fills the window below the topic field, like the desktop's Facts tab: its own
+// section bar stays on top and every section (passages, lexicons …) is one scroll away
+const frameH = ref(600)
+function fit() {
+	const top = frame.value?.getBoundingClientRect().top
+	if (top != null) {
+		frameH.value = Math.max(360, Math.floor(window.innerHeight - top - 12))
+	}
+}
+onMounted(() => { window.addEventListener('resize', fit); nextTick(fit) })
+onBeforeUnmount(() => window.removeEventListener('resize', fit))
+watch(loading, () => nextTick(fit))
+
 function onFrameLoad() {
+	fit()
 	const w = frame.value.contentWindow
 	w.bvcMsg = handleMsg
 	frameReady = true
@@ -202,7 +229,11 @@ async function preview(msg) {
 		gap: 12px;
 		align-items: flex-end;
 		flex-wrap: wrap;
-		max-width: 700px;
+		max-width: 1100px;
+
+		> :first-child {
+			flex: 1 1 320px;
+		}
 		margin-bottom: 12px;
 	}
 
@@ -224,9 +255,10 @@ async function preview(msg) {
 	}
 
 	&__frame {
+		display: block;
 		width: 100%;
-		min-height: 70vh;
 		border: 0;
+		border-radius: var(--border-radius-large);
 	}
 }
 </style>

@@ -45,34 +45,34 @@
 				<template v-else-if="entry">
 					<h3>{{ entry.key }}</h3>
 					<!-- eslint-disable-next-line vue/no-v-html -- bible/render.js output, escaped -->
-					<div class="phos-text dict__text" @click="onClick" v-html="entry.html" />
+					<div class="phos-text dict__text"
+						:data-mod="moduleName"
+						:data-entry="key"
+						@click="onClick"
+						v-html="entry.html" />
 				</template>
 			</div>
 		</div>
-		<TextPopover :popover="pop.popover.value" @ref="openRef" />
 	</div>
 </template>
 
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useLocation, locationAdapters } from '../services/location.js'
 import { t } from '@nextcloud/l10n'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
-import TextPopover from '../components/TextPopover.vue'
-import { useTextPopover } from '../components/useNotes.js'
 import { modules, getEntry, getKeys, prefs, defaultBible, pictureUrl, localOnlyOptions } from '../services/phos.js'
 import { render } from '../bible/render.js'
 import { parseRef } from '../bible/books.js'
 
 /** A dictionary or lexicon: its keys in order, one entry at a time. */
 const PAGE = 200
-const route = useRoute()
-const router = useRouter()
-const pop = useTextPopover()
+// the route standalone, the pane's own place inside a workspace tab (services/location.js)
+const { route, router } = locationAdapters(useLocation())
 
 const dicts = computed(() => modules.value.filter(m => m.kind === 'dictionary' && !m.readingPlan))
 const options = computed(() => dicts.value.map(m => ({ id: m.name, label: `${m.name} – ${m.description}`, locked: m.locked }))
@@ -98,7 +98,6 @@ const entry = ref(null)
 const loading = ref(false)
 const error = ref('')
 const listEl = ref(null)
-const notes = new Map()
 
 async function loadKeys(from) {
 	const k = await getKeys(moduleName.value, from, PAGE)
@@ -147,7 +146,6 @@ async function showEntry() {
 		const e = await getEntry(moduleName.value, key.value)
 		const meta = modules.value.find(m => m.name === moduleName.value)
 		const r = render(e.text, { sourceType: meta?.sourceType, picture: pictureUrl(moduleName.value) })
-		r.notes.forEach(n => notes.set(n.id, n))
 		entry.value = { key: e.key, html: r.html }
 	} catch (e) {
 		error.value = e.status === 404 ? t('phos', 'No entry “{key}”', { key: key.value }) : e.message
@@ -173,7 +171,15 @@ watch(key, async k => {
 		await loadKeys(k)
 	}
 	await nextTick()
-	listEl.value?.querySelector('.dict__key--current')?.scrollIntoView({ block: 'nearest' })
+	// the list scrolls, nothing around it (scrollIntoView would slide a tab's windows sideways)
+	const cur = listEl.value?.querySelector('.dict__key--current')
+	const list = listEl.value
+	if (cur && list) {
+		const top = cur.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop
+		if (top < list.scrollTop || top + cur.offsetHeight > list.scrollTop + list.clientHeight) {
+			list.scrollTop = top - list.clientHeight / 3
+		}
+	}
 }, { immediate: true })
 
 function openRef(ref) {
@@ -197,12 +203,7 @@ function onClick(e) {
 		openRef(a.dataset.ref)
 		return
 	}
-	const n = e.target.closest('[data-note]')
-	if (n && notes.has(n.dataset.note)) {
-		pop.showNote(n, notes.get(n.dataset.note))
-		return
-	}
-	pop.close()
+	// footnotes, Strong's words: the app-wide popovers (GlobalTextHover)
 }
 </script>
 
@@ -292,5 +293,26 @@ function onClick(e) {
 		max-height: 30vh;
 		border-right: none;
 	}
+}
+
+</style>
+
+<!-- a narrow window of a workspace tab: WorkspacePane sets phos-pane--narrow/--tight (not scoped: the class is on an ancestor) -->
+<style lang="scss">
+/* a narrow window of a workspace tab (WorkspacePane sets the class): list above the entry */
+.phos-pane--narrow .dict__body {
+	flex-direction: column;
+}
+
+.phos-pane--narrow .dict__keys {
+	width: 100%;
+	flex-basis: auto;
+	max-height: 24vh;
+	border-right: none;
+	border-bottom: 1px solid var(--color-border);
+}
+
+.phos-pane--narrow .dict__module {
+	min-width: 0;
 }
 </style>

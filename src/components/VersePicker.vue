@@ -1,159 +1,313 @@
 <template>
-	<NcDialog :open="open"
-		:name="title"
-		size="normal"
-		@update:open="v => $emit('update:open', v)">
-		<nav v-if="level !== 'book'" class="versepicker__crumb">
-			<NcButton variant="tertiary" @click="level = 'book'">
-				{{ t('phos', 'Books') }}
-			</NcButton>
-			<span v-if="level === 'verse'"> / </span>
-			<NcButton v-if="level === 'verse'" variant="tertiary" @click="level = 'chapter'">
-				{{ pickedLabel }}
-			</NcButton>
-		</nav>
-		<div v-if="level === 'book'" class="versepicker__grid">
-			<button v-for="b in books"
-				:key="b.osis"
+	<div v-if="open"
+		ref="el"
+		class="versepicker"
+		role="dialog"
+		:aria-label="title"
+		:style="pos"
+		@keydown.esc.stop="close"
+		@keydown.backspace="onBackspace">
+		<div class="versepicker__head">
+			<button v-if="level !== 'book'"
 				type="button"
-				class="versepicker__cell versepicker__cell--book"
-				:class="{ 'versepicker__cell--current': b.osis === book }"
-				@click="pickBook(b)">
-				{{ bookName(b.osis, lang, b.name) }}
+				class="versepicker__back"
+				:aria-label="t('phos', 'Back')"
+				@click="back">
+				‹
 			</button>
+			<span class="versepicker__title">{{ title }}</span>
 		</div>
-		<div v-else-if="level === 'chapter'" class="versepicker__grid versepicker__grid--num">
-			<button v-for="(_, i) in pickedBook.verses"
-				:key="i"
-				type="button"
-				class="versepicker__cell"
-				:class="{ 'versepicker__cell--current': pickedBook.osis === book && i + 1 === chapter }"
-				@click="pickChapter(i + 1)">
-				{{ i + 1 }}
-			</button>
+		<button v-if="level === 'verse'"
+			type="button"
+			class="versepicker__whole"
+			@click="pickVerse(0)">
+			{{ t('phos', 'Whole chapter') }}
+		</button>
+		<div class="versepicker__scroll">
+			<div v-if="level === 'book'" class="versepicker__grid versepicker__grid--book">
+				<button v-for="b in books"
+					:key="b.osis"
+					type="button"
+					class="versepicker__book"
+					:class="{ 'versepicker__cell--current': b.osis === book }"
+					:style="{ background: bookColor(b.osis) }"
+					@click="pickBook(b)">
+					<img v-if="iconOf(b.osis)" :src="iconOf(b.osis)" alt="">
+					<span v-else class="versepicker__letter">{{ (bookName(b.osis, lang, b.name) || '?').charAt(0) }}</span>
+					<span class="versepicker__name">{{ bookName(b.osis, lang, b.name) }}</span>
+				</button>
+			</div>
+			<div v-else class="versepicker__grid versepicker__grid--num">
+				<button v-for="n in count"
+					:key="n"
+					type="button"
+					class="versepicker__num"
+					:class="{ 'versepicker__cell--current': isCurrent(n) }"
+					:style="{ background: bookColor(pickedBook.osis) }"
+					@click="level === 'chapter' ? pickChapter(n) : pickVerse(n)">
+					{{ n }}
+				</button>
+			</div>
 		</div>
-		<div v-else class="versepicker__grid versepicker__grid--num">
-			<button v-for="v in verseCount"
-				:key="v"
-				type="button"
-				class="versepicker__cell"
-				@click="pickVerse(v)">
-				{{ v }}
-			</button>
-		</div>
-	</NcDialog>
+	</div>
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { t } from '@nextcloud/l10n'
-import NcDialog from '@nextcloud/vue/components/NcDialog'
-import NcButton from '@nextcloud/vue/components/NcButton'
-import { bookName } from '../bible/books.js'
+import { imagePath } from '@nextcloud/router'
+import { KJV_ORDER, bookName } from '../bible/books.js'
 import { lang } from '../services/phos.js'
+import { fixedOrigin } from '../services/fixedOrigin.js'
 
 /**
- * Book → chapter → verse drill-down picker, the web analogue of the
- * desktop's `TVersePickerForm` (tile grids opened from the verse-select
- * field). `books`: the current module's book list as `getBooks()` returns
- * it (`{osis, name, verses: [chapter lengths]}`).
+ * Book → chapter → verse drill-down picker, the web counterpart of the desktop's
+ * TVersePickerForm (unit_verseselect.pas): a dropdown under the reference button with
+ * book tiles (the book's picture on its section colour), then chapter tiles, then verse
+ * tiles plus "Whole chapter". `books`: the module's book list as getBooks() returns it
+ * (`{osis, name, verses: [chapter lengths]}`); `anchor`: the element it drops down from.
  */
 const props = defineProps({
 	open: { type: Boolean, default: false },
 	books: { type: Array, required: true },
 	book: { type: String, default: null },
 	chapter: { type: Number, default: 1 },
+	anchor: { type: Object, default: null },
 })
 const emit = defineEmits(['update:open', 'go'])
 
+// tile colours of the desktop (unit_icons BookCategoryColor), sampled from the pictures
+const SECTIONS = [
+	[4, '#c67373'],    // Pentateuch
+	[16, '#c8ab92'],   // history
+	[21, '#b094b6'],   // wisdom
+	[38, '#8e93c9'],   // prophets
+	[42, '#ecbd69'],   // gospels
+	[43, '#e19866'],   // Acts
+	[64, '#8ac08a'],   // letters
+	[65, '#6baad7'],   // Revelation
+]
+function bookColor(osis) {
+	const i = KJV_ORDER.indexOf(osis)
+	return i < 0 ? '#cccccc' : SECTIONS.find(([last]) => i <= last)[1]
+}
+function iconOf(osis) {
+	return KJV_ORDER.includes(osis) ? imagePath('phos', `books/${osis}.png`) : null
+}
+
+const el = ref(null)
 const level = ref('book')   // 'book' | 'chapter' | 'verse'
 const pickedBook = ref(null)
+const pickedChapter = ref(1)
+const pos = ref({})
 
-watch(() => props.open, v => {
+function place() {
+	const W = Math.min(440, window.innerWidth - 16)
+	const r = props.anchor?.getBoundingClientRect?.()
+	const left = r ? Math.max(8, Math.min(r.left, window.innerWidth - W - 8)) : (window.innerWidth - W) / 2
+	const top = r ? r.bottom + 4 : 60
+	const { x: ox, y: oy } = fixedOrigin(el.value)
+	pos.value = {
+		left: (left - ox) + 'px',
+		top: (top - oy) + 'px',
+		width: W + 'px',
+		maxHeight: Math.max(240, window.innerHeight - top - 8) + 'px',
+	}
+}
+
+function onOutside(e) {
+	if (el.value && !el.value.contains(e.target) && !props.anchor?.contains?.(e.target)) {
+		close()
+	}
+}
+
+watch(() => props.open, async v => {
 	if (v) {
 		level.value = 'book'
-		pickedBook.value = props.books.find(b => b.osis === props.book) || null
-		if (pickedBook.value) {
-			level.value = 'chapter'
-		}
+		pickedBook.value = null
+		place()
+		await nextTick()
+		place()   // now that it is in the page: correct for the fixed-position origin
+		document.addEventListener('pointerdown', onOutside, true)
+		window.addEventListener('resize', place)
+		el.value?.querySelector('.versepicker__cell--current, button')?.focus()
+	} else {
+		document.removeEventListener('pointerdown', onOutside, true)
+		window.removeEventListener('resize', place)
 	}
+})
+onBeforeUnmount(() => {
+	document.removeEventListener('pointerdown', onOutside, true)
+	window.removeEventListener('resize', place)
 })
 
 const pickedLabel = computed(() => pickedBook.value ? bookName(pickedBook.value.osis, lang, pickedBook.value.name) : '')
-const verseCount = computed(() => pickedBook.value?.verses[(pendingChapter.value || 1) - 1] || 0)
-const pendingChapter = ref(1)
+const count = computed(() => {
+	if (!pickedBook.value) {
+		return 0
+	}
+	return level.value === 'chapter' ? pickedBook.value.verses.length : (pickedBook.value.verses[pickedChapter.value - 1] || 0)
+})
+function isCurrent(n) {
+	return level.value === 'chapter' && pickedBook.value?.osis === props.book && n === props.chapter
+}
 
 const title = computed(() => {
 	if (level.value === 'book') {
-		return t('phos', 'Go to a book')
+		return t('phos', 'Choose a book')
 	}
 	if (level.value === 'chapter') {
-		return t('phos', 'Go to a chapter of {book}', { book: pickedLabel.value })
+		return pickedLabel.value
 	}
-	return t('phos', 'Go to a verse of {book} {chapter}', { book: pickedLabel.value, chapter: pendingChapter.value })
+	return `${pickedLabel.value} ${pickedChapter.value}`
 })
 
+function close() {
+	emit('update:open', false)
+}
+function back() {
+	level.value = level.value === 'verse' ? 'chapter' : 'book'
+}
+function onBackspace(e) {
+	if (level.value !== 'book') {
+		e.preventDefault()
+		back()
+	}
+}
 function pickBook(b) {
 	pickedBook.value = b
 	level.value = 'chapter'
 }
 function pickChapter(c) {
-	pendingChapter.value = c
-	emit('go', { book: pickedBook.value.osis, chapter: c })
+	pickedChapter.value = c
 	level.value = 'verse'
 }
 function pickVerse(v) {
-	emit('go', { book: pickedBook.value.osis, chapter: pendingChapter.value, v })
-	emit('update:open', false)
+	emit('go', { book: pickedBook.value.osis, chapter: pickedChapter.value, v })
+	close()
 }
 </script>
 
 <style scoped lang="scss">
 .versepicker {
-	&__crumb {
+	position: fixed;
+	z-index: 9500;
+	display: flex;
+	flex-direction: column;
+	background: var(--color-main-background);
+	border: 1px solid var(--color-border);
+	border-radius: var(--border-radius-large);
+	box-shadow: 0 4px 16px var(--color-box-shadow);
+	overflow: hidden;
+
+	&__head {
 		display: flex;
 		align-items: center;
-		gap: 4px;
-		margin-bottom: 8px;
+		min-height: 34px;
+		background: var(--color-background-dark);
 	}
 
-	&__grid {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 6px;
-		max-height: 60vh;
-		overflow: auto;
-
-		&--num {
-			.versepicker__cell {
-				min-width: 2.4em;
-				justify-content: center;
-			}
-		}
-	}
-
-	&__cell {
+	&__back {
 		all: unset;
 		cursor: pointer;
-		padding: 6px 10px;
-		border-radius: var(--border-radius);
-		border: 1px solid var(--color-border);
+		width: 34px;
 		text-align: center;
+		font-size: 22px;
+		line-height: 34px;
 
 		&:hover,
 		&:focus-visible {
 			background: var(--color-background-hover);
 		}
+	}
 
-		&--current {
-			border-color: var(--color-primary-element);
-			font-weight: bold;
-		}
+	&__title {
+		flex: 1;
+		text-align: center;
+		font-weight: bold;
+		padding-inline-end: 34px;
+	}
+
+	&__whole {
+		margin: 6px 6px 0;
+		padding: 4px;
+		cursor: pointer;
+	}
+
+	&__scroll {
+		overflow: auto;
+		padding: 4px;
+	}
+
+	&__grid {
+		display: grid;
+		gap: 2px;
 
 		&--book {
-			flex: 1 1 140px;
-			text-align: start;
+			grid-template-columns: repeat(3, minmax(0, 1fr));
 		}
+
+		&--num {
+			grid-template-columns: repeat(6, minmax(0, 1fr));
+			gap: 4px;
+		}
+	}
+
+	&__book,
+	&__num {
+		all: unset;
+		box-sizing: border-box;
+		cursor: pointer;
+		color: #303030;
+		outline-offset: -2px;
+
+		&:hover,
+		&:focus-visible {
+			filter: brightness(1.08);
+			outline: 2px solid #303030;
+		}
+	}
+
+	&__book {
+		display: flex;
+		align-items: center;
+		gap: 5px;
+		height: 30px;
+		padding: 0 4px;
+		font-size: 0.9em;
+
+		img {
+			width: 22px;
+			height: 22px;
+			flex: none;
+		}
+	}
+
+	&__letter {
+		width: 22px;
+		flex: none;
+		text-align: center;
+		font-weight: bold;
+	}
+
+	&__name {
+		min-width: 0;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+
+	&__num {
+		aspect-ratio: 1;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		border-radius: 8px;
+		font-weight: bold;
+	}
+
+	&__cell--current {
+		outline: 2px solid #303030;
 	}
 }
 </style>

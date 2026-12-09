@@ -44,7 +44,7 @@ class SwordTest extends TestCase {
 		$this->assertSame('', $c['verses'][4]);
 
 		$j = $m->chapter('John', 3);
-		$this->assertStringContainsString('<q marker="" who="Jesus">For God so loved the world', $j['verses'][16]);
+		$this->assertStringContainsString('<q marker="" who="Jesus"><w lemma="strong:G1063">For</w> <w lemma="strong:G2316">God</w>', $j['verses'][16]);
 		$this->assertStringContainsString('(größte Liebe)', $j['verses'][16]);
 		// one entry for two verses: 18 is linked to 17
 		$this->assertSame([18 => 17], $j['links']);

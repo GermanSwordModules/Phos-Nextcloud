@@ -2,7 +2,8 @@
 # Builds the installable app archive build/phos-<version>.tar.gz (top folder phos/, as the
 # Nextcloud App Store and a manual install into custom_apps/ expect it):
 #   - js/ freshly built (it is not in git), without source maps
-#   - only what the server needs at runtime: appinfo lib templates img l10n js protocol/types.json
+#   - only what the server needs at runtime: appinfo lib templates img l10n js protocol/types.json,
+#     data/ and the facts/qb/syntax bundles
 #   - no vendor/: the app has no runtime composer dependencies
 # With a key (PHOS_APP_KEY=path, default ~/.nextcloud/certificates/phos.key) it also writes the
 # App Store signature build/phos-<version>.tar.gz.sig (base64, sha512).
@@ -27,7 +28,9 @@ fi
 
 stage=build/stage
 rm -rf "$stage"; mkdir -p "$stage/phos/protocol"
-cp -r appinfo lib templates img l10n "$stage/phos/"
+# data/facts, facts-bundle, qb-bundle, syntax-bundle are read at runtime (FactsService,
+# *AssetController): without them Facts finds no topic and the query builder/syntax view are blank
+cp -r appinfo lib templates img l10n data facts-bundle qb-bundle syntax-bundle "$stage/phos/"
 mkdir "$stage/phos/js"
 find js -maxdepth 1 -type f ! -name '*.map' -exec cp {} "$stage/phos/js/" \;
 cp protocol/types.json "$stage/phos/protocol/"

@@ -24,8 +24,9 @@
 </div>
 <div type="book" osisID="John">
 <chapter osisID="John.3">
-<verse osisID="John.3.16"><q who="Jesus" marker="">For God so loved the world, that he gave his only begotten Son</q> (größte Liebe).</verse>
+<verse osisID="John.3.16"><q who="Jesus" marker=""><w lemma="strong:G1063">For</w> <w lemma="strong:G2316">God</w> <w lemma="strong:G3779">so</w> <w lemma="strong:G25">loved</w> the <w lemma="strong:G2889">world</w>, that he <w lemma="strong:G1325">gave</w> his <w lemma="strong:G3439">only begotten</w> <w lemma="strong:G5207">Son</w></q> (größte Liebe).</verse>
 <verse osisID="John.3.17 John.3.18">For God sent not his Son into the world to condemn the world <reference osisRef="John.12.47">John 12:47</reference>.</verse>
+<verse osisID="John.3.23">And John also was baptizing in Aenon near to Salim, because there was much water there.</verse>
 </chapter>
 </div>
 <div type="book" osisID="Rev">

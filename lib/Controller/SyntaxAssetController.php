@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\Phos\Controller;
 
+use OCA\Phos\Service\DataPackService;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
@@ -17,6 +18,13 @@ use OCP\IRequest;
  * Serves BVC's `web/syntax/` bundle (syntax.html/css/js) -- this app's own static asset, copied
  * in verbatim by dev/sync-syntax-assets.js, never a file a user uploaded. See
  * FactsAssetController, which this mirrors: that is what makes it safe to serve inline.
+ *
+ * Under `data/` the same route serves the app's gzipped JSON data, sent as it is with
+ * Content-Encoding: gzip (the browser unpacks it): the Macula sentence trees, one file per
+ * chapter (data/syntax/<Book>.<chapter>.json.gz, dev/build-syntax-data.py, read by
+ * services/syntax.js), and the places and persons of the Bible (data/anatomy/,
+ * dev/build-anatomy-data.py, read by anatomy/markers.js). The sentence trees are not in the app
+ * archive (13.5 MB): they are a data pack an admin downloads on demand (DataPackService).
  */
 class SyntaxAssetController extends Controller {
 	private const TYPES = [
@@ -24,16 +32,21 @@ class SyntaxAssetController extends Controller {
 		'js' => 'application/javascript; charset=utf-8',
 	];
 
-	private string $root;
+	private string|false $root;
+	private string|false $dataRoot;
 
-	public function __construct(string $appName, IRequest $request) {
+	public function __construct(string $appName, IRequest $request, private DataPackService $packs) {
 		parent::__construct($appName, $request);
 		$this->root = realpath(__DIR__ . '/../../syntax-bundle');
+		$this->dataRoot = realpath(__DIR__ . '/../../data');
 	}
 
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	public function get(string $path) {
+		if (str_starts_with($path, 'data/')) {
+			return $this->data(substr($path, 5));
+		}
 		$full = $this->root !== false ? realpath($this->root . '/' . $path) : false;
 		if ($full === false || !str_starts_with($full, $this->root . DIRECTORY_SEPARATOR) || !is_file($full)) {
 			return new DataResponse(['error' => 'not found'], Http::STATUS_NOT_FOUND);
@@ -58,6 +71,32 @@ class SyntaxAssetController extends Controller {
 		$csp->addAllowedScriptDomain("'unsafe-inline'");
 		$csp->addAllowedStyleDomain("'self'");
 		$resp->setContentSecurityPolicy($csp);
+		return $resp;
+	}
+
+	/** "syntax/John.3.json.gz", "anatomy/core.json.gz", "anatomy/names-de.json.gz" */
+	private function data(string $name) {
+		if (str_starts_with($name, 'syntax/')) {
+			$f = $this->packs->open('syntax', substr($name, 7));
+			return $f === null
+				? new DataResponse(['error' => 'not found'], Http::STATUS_NOT_FOUND)
+				: $this->gz($f[0], $f[1]);
+		}
+		if (!preg_match('#^anatomy/(core|names-[a-z]{2})\.json\.gz$#', $name) || $this->dataRoot === false
+			|| !is_file($this->dataRoot . '/' . $name)) {
+			return new DataResponse(['error' => 'not found'], Http::STATUS_NOT_FOUND);
+		}
+		$full = $this->dataRoot . '/' . $name;
+		return $this->gz(fopen($full, 'rb'), (int)filesize($full));
+	}
+
+	/** @param resource $stream */
+	private function gz($stream, int $size) {
+		$resp = new StreamResponse($stream);
+		$resp->addHeader('Content-Type', 'application/json; charset=utf-8');
+		$resp->addHeader('Content-Encoding', 'gzip');
+		$resp->addHeader('Content-Length', (string)$size);
+		$resp->cacheFor(7 * 86400);
 		return $resp;
 	}
 }

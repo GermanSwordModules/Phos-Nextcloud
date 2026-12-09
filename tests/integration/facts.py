@@ -77,19 +77,21 @@ check(st == 200 and any(t["key"] == "love" and t["label"] == "Liebe" for t in da
 st, data = rv.call("GET", f"{API}/{q('love')}?lang=de&module=TINYZ", alice, pw)
 check(st == 200 and data["topic"] == {"key": "love", "label": "Liebe"}, f"topic resolved ({data.get('topic')})")
 passages = next((s for s in data["sections"] if s["id"] == "passages"), None)
-check(passages is not None, "has a passages section")
+check(passages is not None and passages.get("title") == "Schlüsselstellen", f"has a passages section with its heading ({passages and passages.get('title')})")
 jn316 = next((it for it in (passages or {}).get("items", []) if it["osis"] == "John.3.16"), None)
 check(jn316 is not None and "world" in jn316["text"], f"John.3.16 text came from the fixture Bible ({jn316})")
-check(set(data["empty"]) and "sections" in data and not any(s["id"] == "entries" for s in data["sections"]),
-      f"no dictionary installed for this topic's label -> no entries section ({[s['id'] for s in data['sections']]})")
+check(set(data["empty"]) and "sections" in data and not any(s["id"] == "dicts" for s in data["sections"]),
+      f"no dictionary installed for this topic's label -> no Lexika section ({[s['id'] for s in data['sections']]})")
 
 st, data = rv.call("GET", f"{API}/{q('abraham')}?lang=de&module=TINYZ", alice, pw)
 check(st == 200, f"abraham resolves ({st})")
-entries = next((s for s in data["sections"] if s["id"] == "entries"), None)
+dicts = next((s for s in data["sections"] if s["id"] == "dicts"), None)
+check(dicts is not None and dicts["kind"] == "grouped" and dicts["title"] == "Lexika", f"Lexika section, grouped per lexicon ({dicts})")
+items = [it for g in (dicts or {}).get("groups", []) for it in g["items"]]
 # the key comes back as typed ("Abraham"), not the module's own stored case ("ABRAHAM") --
 # dictEntry() resolves case-insensitively but doesn't hand the canonical key back.
-check(entries is not None and any(it["key"] == "Abraham" and it["module"] == "TINYLEX_RAWLD4" for it in entries["items"]),
-      f"exact dictionary hit on the translated label ({entries})")
+check(any(it["href"] == "phos:entry/TINYLEX_RAWLD4/Abraham" for it in items),
+      f"exact dictionary hit on the translated label ({items})")
 
 st, data = rv.call("GET", f"{API}/{q('not-a-real-topic-xyz')}", alice, pw)
 check(st == 404, f"unknown topic -> 404 ({st})")

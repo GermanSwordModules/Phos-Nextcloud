@@ -58,8 +58,12 @@ body[data-themes*='dark'] #phos {
 		cursor: pointer;
 	}
 
+	/* desktop: every Strong's word dotted-underlined (STR_LINK_STYLE, unit_render.pas) */
 	.phos-w[data-lemma]:not([data-lemma='']) {
 		cursor: help;
+		text-decoration: underline dotted var(--color-text-maxcontrast);
+		text-decoration-thickness: 1px;
+		text-underline-offset: 3px;
 
 		&:hover {
 			background: var(--color-background-hover);
@@ -80,16 +84,18 @@ body[data-themes*='dark'] #phos {
  * they never carry a component's scoped-style attribute: these overrides
  * MUST live here (global), not in BibleView.vue's <style scoped>.
  */
-.opts-strongs .phos-w[data-lemma]:not([data-lemma=''])::after {
-	content: ' ' attr(data-lemma);
-	font-size: 0.62em;
+/* desktop smTag: the number after the (still underlined) word, grey, "<5547>" */
+.opts-strongs .phos-w[data-num]::after {
+	content: '\00a0<' attr(data-num) '>';
+	font-size: 0.75em;
 	font-weight: normal;
-	vertical-align: super;
 	color: var(--color-text-maxcontrast);
-	margin-inline-start: 1px;
+	/* inline-block: the word's underline does not run on under the number */
+	display: inline-block;
 }
 
-.opts-hide-notes .phos-note {
+.opts-hide-notes .phos-note:not(.phos-note--xref),
+.opts-hide-xrefs .phos-note--xref {
 	display: none;
 }
 
@@ -307,4 +313,56 @@ body[data-themes*='dark'] #phos {
 	--phos-page: #f4ecd8;
 	background: var(--color-main-background);
 	color: var(--color-main-text);
+}
+
+/* a word's grammar in its popover (bible/morph.js) */
+.phos-morph {
+	margin-bottom: 6px;
+	padding-bottom: 6px;
+	border-bottom: 1px solid var(--color-border);
+
+	&__label {
+		font-weight: bold;
+		margin-inline-end: 4px;
+	}
+
+	code {
+		font-size: 0.85em;
+		opacity: 0.7;
+	}
+}
+
+/* places and persons in the Bible text (anatomy/markers.js) */
+.phos-mark {
+	cursor: help;
+	text-decoration-line: underline;
+	text-decoration-style: dotted;
+	text-underline-offset: 3px;
+
+	&--geo {
+		text-decoration-color: #2e8b57;
+	}
+
+	&--person {
+		text-decoration-color: #b8860b;
+	}
+
+	&--trail {
+		text-decoration: none;
+		font-size: 0.8em;
+		vertical-align: super;
+	}
+
+	&--geo.phos-mark--trail {
+		color: #2e8b57;
+	}
+
+	&--person.phos-mark--trail {
+		color: #b8860b;
+	}
+
+	&__credit {
+		font-size: 0.8em;
+		color: var(--color-text-maxcontrast);
+	}
 }
