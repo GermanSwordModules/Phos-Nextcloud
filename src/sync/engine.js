@@ -56,7 +56,7 @@ export class SyncEngine {
 		this.state = state
 		Object.assign(state, {
 			personal: null, collections: [], cursor: 0, syncing: false, online: true,
-			error: null, lastSync: 0, conflicts: [], ready: false,
+			error: null, lastSync: 0, conflicts: [], ready: false, epoch: '',
 		})
 		let device = storage.get('device')
 		if (!/^[0-9a-f]{16}$/.test(device || '')) {
@@ -112,6 +112,7 @@ export class SyncEngine {
 	async start(appVersion = '') {
 		const st = await this.http.get('/status')
 		this.state.personal = st.personalCollection
+		this.state.epoch = st.epoch ?? ''
 		this.hlc.observe(`${String(st.serverTime).padStart(13, '0')}-0000-${this.device}`)
 		await this.http.post('/devices', { id: this.device, name: this.deviceName, platform: 'web', appVersion })
 		await this.sync()
@@ -142,8 +143,16 @@ export class SyncEngine {
 		let cursor = this.state.cursor
 		for (;;) {
 			const r = await this.http.get('/changes', {
-				cursor, limit: 1000, types: SYNC_TYPES.join(','), device: this.device,
+				cursor, limit: 1000, types: SYNC_TYPES.join(','), device: this.device, epoch: this.state.epoch ?? '',
 			})
+			if (r.restored) {
+				this.restored(r.epoch, r.restoredHead)
+				cursor = 0
+				continue
+			}
+			if (r.epoch) {
+				this.state.epoch = r.epoch
+			}
 			if (r.resetRequired) {
 				this.records.clear()
 				cursor = 0
@@ -168,6 +177,23 @@ export class SyncEngine {
 			}
 		}
 		this.state.cursor = cursor
+	}
+
+	/**
+	 * The server came back from a backup (docs/protocol.md §8b): read everything again; the
+	 * edits still in the outbox go out as they are and the server merges them.
+	 */
+	restored(epoch, head = 0) {
+		this.state.epoch = epoch
+		this.state.cursor = 0
+		this.records.clear()
+		// a base the restored server never had: merged without one
+		for (const c of this.outbox) {
+			if ((c.baseRev ?? 0) > head) {
+				c.baseRev = 0
+			}
+		}
+		this.saveOutbox()
 	}
 
 	async pullCollection(coll) {
@@ -295,11 +321,17 @@ export class SyncEngine {
 			const batch = this.outbox.slice(0, 500)
 			let res
 			try {
-				res = await this.http.post('/push', { device: this.device, changes: batch })
+				res = await this.http.post('/push', {
+					device: this.device, changes: batch, epoch: this.state.epoch ?? '', cursor: this.state.cursor,
+				})
 			} catch (e) {
 				this.state.online = !e?.network
 				this.state.error = e?.message || String(e)
 				return
+			}
+			if (res.restored) {
+				this.restored(res.epoch, res.restoredHead)
+				continue
 			}
 			const sent = new Set(batch.map(c => c.changeId))
 			for (const r of res.results) {

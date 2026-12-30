@@ -226,17 +226,26 @@ class DbRecordStore implements RecordStore {
 		return $r === false ? null : (string)$r['coll'];
 	}
 
-	public function payloadMentions(string $collection, string $needle): bool {
+	public function recordFileWriter(string $collection, string $type, string $path): ?string {
 		$qb = $this->db->getQueryBuilder();
-		$qb->select('id')->from('phos_records')
+		$qb->select('payload', 'updated_by')->from('phos_records')
 			->where($qb->expr()->eq('coll', $qb->createNamedParameter($collection)))
+			->andWhere($qb->expr()->eq('type', $qb->createNamedParameter($type)))
 			->andWhere($qb->expr()->eq('deleted', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT)))
-			->andWhere($qb->expr()->like('payload', $qb->createNamedParameter('%' . $this->db->escapeLikeParameter($needle) . '%')))
-			->setMaxResults(1);
+			// prefilter only; the decoded $file must match exactly below
+			->andWhere($qb->expr()->like('payload', $qb->createNamedParameter('%' . $this->db->escapeLikeParameter(basename($path)) . '%')));
 		$res = $qb->executeQuery();
-		$hit = $res->fetchOne() !== false;
-		$res->closeCursor();
-		return $hit;
+		try {
+			while (($row = $res->fetch()) !== false) {
+				$p = json_decode((string)$row['payload'], true);
+				if (is_array($p) && ($p['$file'] ?? null) === $path) {
+					return (string)$row['updated_by'];
+				}
+			}
+		} finally {
+			$res->closeCursor();
+		}
+		return null;
 	}
 
 	public function removeMember(string $collection, string $ptype, string $pid): void {
@@ -569,6 +578,51 @@ class DbRecordStore implements RecordStore {
 
 	public function gcHorizon(): int {
 		return $this->appConfig->getValueInt('phos', 'gc_horizon', 0);
+	}
+
+	public function head(): int {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select($qb->func()->max('id'))->from('phos_seq');
+		$res = $qb->executeQuery();
+		$v = $res->fetchOne();
+		$res->closeCursor();
+		return max((int)$v, $this->gcHorizon());
+	}
+
+	/**
+	 * App config read past IAppConfig's cache: `occ phos:restored` writes from another
+	 * process, and the web workers' APCu copy would hide the change.
+	 */
+	private function configValue(string $key): string {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('configvalue')->from('appconfig')
+			->where($qb->expr()->eq('appid', $qb->createNamedParameter('phos')))
+			->andWhere($qb->expr()->eq('configkey', $qb->createNamedParameter($key)));
+		$res = $qb->executeQuery();
+		$v = (string)$res->fetchOne();
+		$res->closeCursor();
+		return $v;
+	}
+
+	public function epoch(): string {
+		$e = $this->configValue('data_epoch');
+		if ($e === '') {
+			// a new server (or one from before epochs): not a restore
+			$e = bin2hex(random_bytes(8));
+			$this->appConfig->setValueString('phos', 'data_epoch', $e);
+		}
+		return $e;
+	}
+
+	public function rotateEpoch(int $restoredHead): string {
+		$e = bin2hex(random_bytes(8));
+		$this->appConfig->setValueInt('phos', 'restored_head', $restoredHead);
+		$this->appConfig->setValueString('phos', 'data_epoch', $e);
+		return $e;
+	}
+
+	public function restoredHead(): int {
+		return (int)$this->configValue('restored_head');
 	}
 
 	/** Purges tombstones last written before $olderThanMs; raises the horizon. Returns the number purged. */

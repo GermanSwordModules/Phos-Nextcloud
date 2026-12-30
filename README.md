@@ -49,6 +49,19 @@ It is kept in the app data and survives updates.
 Then, in Phos desktop: *Einstellungen → Nextcloud* and log in. The first sync shows a preview of
 what would be uploaded and downloaded before anything is written.
 
+## Backup and restore
+
+Back up as for any Nextcloud app: maintenance mode on, then the database, `data/` and
+`config/` together (Phos keeps its records in the `phos_*` tables and large records and files
+under `Phos/` in the users' files; the two belong together). After restoring, run once
+
+    occ phos:restored
+
+The Phos devices then merge what they hold into the restored state at their next sync, so
+nothing written after the backup is lost (items deleted after the backup may come back). Even
+without the command, a device notices the restore as long as no new writes have passed its
+position in the journal ([docs/protocol.md](docs/protocol.md) §8b).
+
 ## Documentation
 
 - [docs/protocol.md](docs/protocol.md): the sync protocol (normative), with

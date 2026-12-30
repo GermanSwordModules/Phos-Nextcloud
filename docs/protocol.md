@@ -149,7 +149,10 @@ silently lost; the user resolves it.
 
 ### `GET /status`
 `{ "apiVersion": 1, "serverTime": <ms>, "personalCollection": "<uuid>",
-   "types": <types.json>, "gcHorizon": <rev> }`
+   "types": <types.json>, "gcHorizon": <rev>, "epoch": "<16 hex>", "head": <rev> }`
+
+`head` is the highest rev handed out so far, `epoch` the identity of the data
+state (§8b).
 
 ### `POST /devices`
 Body `{ "id": "<16 hex>", "name": "Arbeits-PC", "platform": "linux",
@@ -157,7 +160,7 @@ Body `{ "id": "<16 hex>", "name": "Arbeits-PC", "platform": "linux",
 lists, `DELETE /devices/{id}` forgets one. Push/pull from an unregistered id
 auto-registers it.
 
-### `GET /changes?cursor=<rev>&limit=<1..1000, default 500>&types=a,b&device=<id>`
+### `GET /changes?cursor=<rev>&limit=<1..1000, default 500>&types=a,b&device=<id>&epoch=<e>`
 Returns every record (in all collections the user can read) with
 `rev > cursor`, ascending by rev, each record once in its latest state:
 
@@ -170,7 +173,7 @@ local record that is neither dirty nor on the server as deleted.
 
 ### `POST /push`
 ```jsonc
-{ "device": "7bf7d9b698e112f5",
+{ "device": "7bf7d9b698e112f5", "epoch": "…", "cursor": 41,   // optional, §8b
   "changes": [ { "changeId": "uuid", "collection": null, "type": "bookmark",
                  "key": "bm:…", "op": "upsert" | "delete",
                  "hlc": "…", "baseRev": 41, "payload": { … } } ] }
@@ -230,6 +233,47 @@ from their copy. A record whose payload would exceed the limit is stored as a
 file below `Phos/.records/<type>/` and sent as `{"$file": "<path>", "size":
 …, "md5": …}`; receivers fetch and substitute it before applying.
 
+## 8b. Restore from a backup
+
+When the server's database comes back from a backup, its journal goes back
+too: revs the clients have already seen are handed out again, and a client
+whose cursor lies above them would never pull the new writes, while what it
+wrote after the backup looks synced to it and is never sent again.
+
+- The server keeps an **epoch** (16 hex, app config `phos/data_epoch`). It is
+  part of the backed-up data, so a restore brings back the old one.
+- A client remembers the epoch of its last exchange and sends it as
+  `epoch` on `GET /changes` and, with its `cursor`, on `POST /push`. A client
+  that knows none yet sends `""`; one that sends nothing (older clients) is
+  never asked.
+- The server answers `{"restored": true, "epoch": "<new>", "restoredHead": <rev>}`
+  (and writes nothing, returns no changes) when the client's epoch differs
+  from its own, or when the client's cursor is above `head` — that cursor can
+  only come from before a restore, so the server first gives itself a new
+  epoch, which then reaches every other client too. `restoredHead` is the
+  journal head the restored data ended at.
+- `occ phos:restored` gives a new epoch by hand (`restoredHead` = the head at
+  that moment), for the case where new writes have already passed a client's
+  cursor. Run it right after the restore.
+- A client told `restored` takes the new epoch. If its cursor is not above
+  `restoredHead`, nothing it knows was lost: it just goes on. Otherwise every
+  shadow entry with a rev above `restoredHead` describes a version the server
+  no longer has. The client re-reads from cursor 0 without pushing those
+  items; when the server's version of such an item arrives it is not applied:
+  - rev ≤ `restoredHead` (the backup's version, which the local one descends
+    from): it becomes the base, and the local item is pushed with that
+    `baseRev` — a plain accept, no conflict;
+  - rev > `restoredHead` (another device re-merged first): the local item is
+    pushed with `baseRev` 0 and the HLC of its own last edit, the server
+    merges by time;
+  - an item deleted locally after the backup is deleted again.
+  Items the restored server does not have at all are pushed as new. File sets
+  check which of the files they had uploaded are still on the server. No
+  question is asked: the merge keeps every later edit (items deleted after
+  the backup on a device that was not in step may come back).
+
+Every response of `/changes` and `/push` carries the current `epoch`.
+
 ## 9. Garbage collection
 
 Background job daily: tombstones older than 180 days are purged and
@@ -284,8 +328,10 @@ Sync rules:
 - Members read the files of a shared collection — which stay in the owner's
   storage — with `GET /index.php/apps/phos/files/<collection>/<path below Phos/>`
   (raw bytes, Basic auth). Allowed are only files of a live file-set record of
-  that collection (`Module/<set>/…` etc.) and `.records/…` files named in one of
-  its payloads.
+  that collection (`Module/<set>/…` etc.) and `.records/<type>/…` files that
+  are the `$file` of a live `<type>` record of the collection — read from the
+  storage of whoever wrote that record, so a record exposes only its writer's
+  own file.
 - `"moveFrom": "<collection>"` on an upsert moves a record: after the write in
   the target collection, a tombstone is written in the source.
 

@@ -494,5 +494,6 @@
  "For this feature Phos needs the sentence analysis data ({source}). Please ask the administration of your Nextcloud to download it in Phos.": "För denna funktion behöver Phos data för meningsanalys ({source}). Vänligen be administratören av din Nextcloud att ladda ner den i Phos.",
  "That did not work: {error}": "Det fungerade inte: {error}",
  "Occurrences per book": "Förekomster per bok",
- "All books": "Alla böcker"
+ "All books": "Alla böcker",
+ "Everyone you share with sees your name and the other members.": "Alla du delar med ser ditt namn och de andra medlemmarna."
 }

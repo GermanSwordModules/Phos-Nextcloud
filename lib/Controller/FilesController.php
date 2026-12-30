@@ -19,11 +19,14 @@ use OCP\IUserSession;
 /**
  * Files of a shared collection for its members (docs/protocol.md §11).
  *
- * The files stay in the owner's storage below Phos/. A member may read a
+ * File sets stay in the owner's storage below Phos/. A member may read a
  * file only when it belongs to a live record of the collection:
  *   Module/<set>/…, E-Books/<set>/…, Praesentationen/<set>/…  → a module /
  *   ebook / presAssets record with key <type>:<set> in that collection;
- *   .records/…  → a record of the collection whose payload names the file.
+ *   .records/<type>/<f> → the content file ({"$file": …}) of a live <type>
+ *                record of the collection, read from the storage of the
+ *                user who wrote that record (so a record can only expose
+ *                its writer's own file).
  * Nothing else of the owner's Phos/ folder is reachable.
  */
 class FilesController extends Controller {
@@ -57,18 +60,22 @@ class FilesController extends Controller {
 		if ($info === null || in_array('..', $parts, true) || in_array('', $parts, true) || count($parts) < 2) {
 			return new DataResponse(['error' => 'bad path'], Http::STATUS_BAD_REQUEST);
 		}
-		$allowed = false;
+		$from = null;   // whose storage the file is read from
 		if (isset(self::AREAS[$parts[0]]) && count($parts) >= 3) {
 			$rec = $this->store->find($collection, self::AREAS[$parts[0]], self::AREAS[$parts[0]] . ':' . $parts[1]);
-			$allowed = $rec !== null && !$rec->deleted;
-		} elseif ($parts[0] === '.records') {
-			$allowed = $this->store->payloadMentions($collection, 'Phos/' . $path);
+			if ($rec !== null && !$rec->deleted) {
+				$from = $info['owner'];   // file sets are written by the owner only
+			}
+		} elseif ($parts[0] === '.records' && count($parts) === 3) {
+			// .records/<type>/<file>: the content file of a record, read from
+			// the storage of whoever wrote that record
+			$from = $this->store->recordFileWriter($collection, $parts[1], 'Phos/' . $path);
 		}
-		if (!$allowed) {
+		if ($from === null || $from === '') {
 			return new DataResponse(['error' => 'not part of this collection'], Http::STATUS_FORBIDDEN);
 		}
 		try {
-			$node = $this->root->getUserFolder($info['owner'])->get('Phos/' . $path);
+			$node = $this->root->getUserFolder($from)->get('Phos/' . $path);
 		} catch (\Throwable) {
 			return new DataResponse(['error' => 'not found'], Http::STATUS_NOT_FOUND);
 		}

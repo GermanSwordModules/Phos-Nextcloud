@@ -29,6 +29,37 @@ class SyncService {
 	}
 
 	/**
+	 * Was the server's data replaced by a backup since this client last synced? (§8b)
+	 * $epoch is the client's last known epoch: null = an old client that sends none (never
+	 * asked), '' = none known yet. A cursor above every rev ever handed out can only come from
+	 * before a restore: the first such client rotates the epoch, which tells all the others.
+	 * Returns ['epoch' => the epoch to re-merge into, 'head' => where the restored journal
+	 * ended], or null when the client may go on.
+	 */
+	public function restoredFor(?string $epoch, int $cursor): ?array {
+		if ($epoch === null) {
+			return null;
+		}
+		$current = $this->store->epoch();
+		if ($epoch !== '' && $epoch !== $current) {
+			return ['epoch' => $current, 'head' => $this->store->restoredHead()];
+		}
+		$head = $this->store->head();
+		if ($cursor > $head) {
+			return ['epoch' => $this->store->rotateEpoch($head), 'head' => $head];
+		}
+		return null;
+	}
+
+	public function epoch(): string {
+		return $this->store->epoch();
+	}
+
+	public function head(): int {
+		return $this->store->head();
+	}
+
+	/**
 	 * @param list<array> $changes decoded push entries (payload objects as \stdClass)
 	 * @return list<array> one result per change, same order
 	 */

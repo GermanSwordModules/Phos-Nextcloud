@@ -4,6 +4,7 @@ OC.L10N.register(
         "{user} shared „{collection}“ with you in Phos": "{user} hat „{collection}“ in Phos mit dir geteilt",
         "It arrives with the next sync of your Phos devices.": "Es kommt mit dem nächsten Abgleich auf deine Phos-Geräte.",
         "Phos navigation": "Phos-Navigation",
+        "Everyone you share with sees your name and the other members.": "Alle, mit denen du teilst, sehen deinen Namen und die anderen Mitglieder.",
         "Sync now": "Jetzt abgleichen",
         "Sync": "Abgleichen",
         "Phos could not start": "Phos konnte nicht starten",

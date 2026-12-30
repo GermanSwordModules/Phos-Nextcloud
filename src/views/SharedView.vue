@@ -3,6 +3,7 @@
 		<h2>{{ t('phos', 'Shared') }}</h2>
 		<p class="shared__intro">
 			{{ t('phos', 'Shared collections hold labels with their bookmarks, projects, modules and more. Projects, presentations, sermons, exegeses, e-books and modules go into a collection with “Share …” on their page (labels from Phos Desktop); here you manage who takes part.') }}
+			{{ t('phos', 'Everyone you share with sees your name and the other members.') }}
 		</p>
 		<form class="shared__new" @submit.prevent="create">
 			<NcTextField v-model="newName" :label="t('phos', 'New shared collection')" />

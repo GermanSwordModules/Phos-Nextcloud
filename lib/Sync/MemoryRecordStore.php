@@ -9,12 +9,16 @@ final class MemoryRecordStore implements RecordStore {
 	private int $seq = 0;
 	/** @var array<string, Record> */
 	private array $records = [];
+	/** @var array<string, string> record key -> uid of its last writer */
+	private array $writers = [];
 	/** @var array<string, array<int, Record>> */
 	private array $history = [];
 	private array $changes = [];
 	private array $conflicts = [];
 	private int $conflictSeq = 0;
 	public int $horizon = 0;
+	public string $epochId = '';
+	private int $restoredAt = 0;
 
 	private static function k(string $c, string $t, string $k): string {
 		return "$c\x00$t\x00$k";
@@ -99,13 +103,14 @@ final class MemoryRecordStore implements RecordStore {
 		$this->members[$collection][$k] = ['ptype' => $ptype, 'pid' => $pid, 'perm' => $perm, 'since' => $since];
 	}
 
-	public function payloadMentions(string $collection, string $needle): bool {
-		foreach ($this->records as $r) {
-			if ($r->collection === $collection && !$r->deleted && str_contains(json_encode($r->payload), $needle)) {
-				return true;
+	public function recordFileWriter(string $collection, string $type, string $path): ?string {
+		foreach ($this->records as $k => $r) {
+			if ($r->collection === $collection && $r->type === $type && !$r->deleted
+				&& is_object($r->payload) && ($r->payload->{'$file'} ?? null) === $path) {
+				return $this->writers[$k] ?? null;
 			}
 		}
-		return false;
+		return null;
 	}
 
 	public function removeMember(string $collection, string $ptype, string $pid): void {
@@ -145,6 +150,7 @@ final class MemoryRecordStore implements RecordStore {
 		$r = clone $record;
 		$r->rev = ++$this->seq;
 		$this->records[$k] = $r;
+		$this->writers[$k] = $uid;
 		$this->history[$k][$r->rev] = clone $r;
 		return clone $r;
 	}
@@ -192,5 +198,26 @@ final class MemoryRecordStore implements RecordStore {
 
 	public function gcHorizon(): int {
 		return $this->horizon;
+	}
+
+	public function head(): int {
+		return $this->seq;
+	}
+
+	public function epoch(): string {
+		if ($this->epochId === '') {
+			$this->epochId = bin2hex(random_bytes(8));   // a new server, not a restore
+		}
+		return $this->epochId;
+	}
+
+	public function rotateEpoch(int $restoredHead): string {
+		$this->epochId = bin2hex(random_bytes(8));
+		$this->restoredAt = $restoredHead;
+		return $this->epochId;
+	}
+
+	public function restoredHead(): int {
+		return $this->restoredAt;
 	}
 }

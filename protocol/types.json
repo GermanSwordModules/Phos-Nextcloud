@@ -129,6 +129,19 @@
     },
     "projectInbox": {
       "policy": "lww"
+    },
+    "prayer": {
+      "policy": "fields",
+      "text": [
+        "text",
+        "answerNote"
+      ]
+    },
+    "prayerLog": {
+      "policy": "fields",
+      "sets": [
+        "days"
+      ]
     }
   }
 }

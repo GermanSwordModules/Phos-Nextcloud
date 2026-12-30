@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.1
+
+- Goes with Phos Desktop and Phos Mobile 0.9.0-rc4.
+- Security: a member of a shared collection could read some private files of the owner
+  through the file proxy; a file is now served only if the record that names it was written
+  by that member, and it is read from the writer's own storage.
+- Restore from a backup: the server keeps a data epoch; clients that are ahead of a restored
+  journal are told so and merge their data back (`occ phos:restored` after a manual restore,
+  detected automatically otherwise). See docs/protocol.md §8b and "Backup and restore" in the
+  README.
+- Share page: notice that everyone you share with sees your name and the other members.
+
 ## 0.9.0
 
 - First release candidate; Phos Desktop, Phos Mobile and Phos Nextcloud share one version number.

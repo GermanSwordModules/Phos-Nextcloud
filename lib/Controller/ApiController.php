@@ -58,6 +58,10 @@ class ApiController extends OCSController {
 		return new DataResponse(['error' => $msg], Http::STATUS_BAD_REQUEST);
 	}
 
+	private static function restoredAnswer(array $r): array {
+		return ['restored' => true, 'epoch' => $r['epoch'], 'restoredHead' => $r['head']];
+	}
+
 	/** Device bookkeeping must never fail a push or pull whose data is already committed. */
 	private function touchQuietly(string $device, ?int $cursor = null): void {
 		try {
@@ -73,6 +77,8 @@ class ApiController extends OCSController {
 			'serverTime' => $this->clock->nowMs(),
 			'personalCollection' => $this->store->personalCollection($this->uid()),
 			'gcHorizon' => $this->store->gcHorizon(),
+			'epoch' => $this->store->epoch(),
+			'head' => $this->store->head(),
 			'types' => $this->types->asArray(),
 		]);
 	}
@@ -114,9 +120,14 @@ class ApiController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	public function changes(int $cursor = 0, int $limit = 500, string $types = '', string $device = '',
-		string $collections = ''): DataResponse {
+		string $collections = '', ?string $epoch = null): DataResponse {
 		if ($cursor < 0) {
 			return self::bad('cursor must be >= 0');
+		}
+		$restored = $this->sync->restoredFor($epoch, $cursor);
+		if ($restored !== null) {
+			return new DataResponse(self::restoredAnswer($restored) + ['changes' => [], 'cursor' => 0,
+				'hasMore' => false, 'resetRequired' => false, 'joined' => [], 'collections' => []]);
 		}
 		$typeList = $types === '' ? null : array_values(array_filter(array_map('trim', explode(',', $types))));
 		$only = $collections === '' ? null : array_values(array_filter(array_map('trim', explode(',', $collections))));
@@ -128,6 +139,7 @@ class ApiController extends OCSController {
 		if (DeviceStore::isDeviceId($device)) {
 			$this->touchQuietly($device, $res['cursor']);
 		}
+		$res['epoch'] = $this->sync->epoch();
 		return new DataResponse($res);
 	}
 
@@ -136,6 +148,13 @@ class ApiController extends OCSController {
 		$b = $this->body();
 		if ($b === null || !is_string($b->device ?? null) || !is_array($b->changes ?? null)) {
 			return self::bad('body must be {"device": "...", "changes": [...]}');
+		}
+		// a client that knows an epoch sends it with its cursor: nothing is written on top
+		// of a restored server before the client has re-merged (§8b)
+		$epoch = is_string($b->epoch ?? null) ? $b->epoch : null;
+		$restored = $this->sync->restoredFor($epoch, is_int($b->cursor ?? null) ? $b->cursor : 0);
+		if ($restored !== null) {
+			return new DataResponse(self::restoredAnswer($restored) + ['results' => []]);
 		}
 		$changes = [];
 		foreach ($b->changes as $c) {
@@ -147,7 +166,7 @@ class ApiController extends OCSController {
 			return self::bad($e->getMessage());
 		}
 		$this->touchQuietly($b->device);
-		return new DataResponse(['results' => $results]);
+		return new DataResponse(['results' => $results, 'epoch' => $this->sync->epoch()]);
 	}
 
 	#[NoAdminRequired]

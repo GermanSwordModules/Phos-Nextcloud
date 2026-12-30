@@ -44,9 +44,13 @@ interface RecordStore {
 	 *  collection id, or null when the token is unknown/revoked. */
 	public function collectionForToken(string $token): ?string;
 
-	/** True when a live record of the collection has $needle in its payload
-	 *  (the file proxy: is this ".records/…" file part of the collection?) */
-	public function payloadMentions(string $collection, string $needle): bool;
+	/** The file proxy for "Phos/.records/<type>/…" content files: the uid
+	 *  that last wrote a live <type> record of the collection whose payload
+	 *  is {"$file": $path, …} — the file is read from that user's storage —
+	 *  or null. A record naming a path makes only its writer's own file
+	 *  readable, never someone else's (a member used to be able to read the
+	 *  owner's private files by naming them). */
+	public function recordFileWriter(string $collection, string $type, string $path): ?string;
 
 	public function find(string $collection, string $type, string $key): ?Record;
 
@@ -81,4 +85,19 @@ interface RecordStore {
 
 	/** Highest rev of a purged tombstone (0 = nothing purged). */
 	public function gcHorizon(): int;
+
+	/** Highest rev handed out so far (records and grants); no client cursor can be above it. */
+	public function head(): int;
+
+	/**
+	 * Identity of this data state (16 hex). It stays until the data is replaced by a backup:
+	 * then rotateEpoch() gives a new one and every client re-merges (docs/protocol.md §8b).
+	 */
+	public function epoch(): string;
+
+	/** A new epoch; $restoredHead = the journal head the restored data ends at. */
+	public function rotateEpoch(int $restoredHead): string;
+
+	/** The journal head the restored data ended at when the epoch last changed (0 = never). */
+	public function restoredHead(): int;
 }

@@ -4,6 +4,7 @@ OC.L10N.register(
         "{user} shared „{collection}“ with you in Phos": "{user} alishirikisha \"{collection}\" na wewe katika Phos",
         "It arrives with the next sync of your Phos devices.": "Itafika na kusawazisha vifaa vyako vya Phos vijavyo.",
         "Phos navigation": "Uelekezaji wa Phos",
+        "Everyone you share with sees your name and the other members.": "Kila unayeshiriki naye huona jina lako na wanachama wengine.",
         "Sync now": "Sawazisha sasa",
         "Sync": "Usawazishaji",
         "Phos could not start": "Phos haikuweza kuanza",
