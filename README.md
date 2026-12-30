@@ -30,7 +30,7 @@ libsword, no binaries, no external services on the server.
 
 ## Requirements
 
-Nextcloud 30–34, PHP 8.1 or newer. Any database Nextcloud supports.
+Nextcloud 30–35, PHP 8.1 or newer. Any database Nextcloud supports.
 
 ## Installation
 
