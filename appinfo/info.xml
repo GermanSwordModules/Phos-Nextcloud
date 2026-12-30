@@ -14,7 +14,7 @@ The web UI reads the synced SWORD modules directly in PHP: Bible with parallel t
 Strong's numbers, footnotes and cross-references, commentaries, dictionaries and books,
 search with a query builder, facts pages, gospel synopsis, word study, reading plan,
 sermons, presentations with presenter view and phone remote, ePub and PDF.]]></description>
-    <version>0.9.1</version>
+    <version>0.9.2</version>
     <licence>agpl</licence>
     <author>Jens</author>
     <namespace>Phos</namespace>
@@ -23,7 +23,7 @@ sermons, presentations with presenter view and phone remote, ePub and PDF.]]></d
     <repository>https://github.com/GermanSwordModules/Phos-Nextcloud</repository>
     <dependencies>
         <php min-version="8.1"/>
-        <nextcloud min-version="30" max-version="34"/>
+        <nextcloud min-version="30" max-version="35"/>
     </dependencies>
     <background-jobs>
         <job>OCA\Phos\BackgroundJob\TombstoneGc</job>

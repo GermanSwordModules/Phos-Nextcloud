@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.2
+
+- Runs on Nextcloud 35 (tested with 35.0.4); no other changes.
+
 ## 0.9.1
 
 - Goes with Phos Desktop and Phos Mobile 0.9.0-rc4.
